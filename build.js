@@ -158,7 +158,19 @@ h1,h2{font:700 38px/1.1 Oswald,"Arial Narrow",sans-serif;text-transform:uppercas
 .grid a{display:block;background:#fff;border:1px solid #d9d5c9;padding:12px;color:#191b18;text-decoration:none;height:100%}.grid a:hover{border-color:#437749}
 .games{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.games a{background:#fff;border:1px solid #d9d5c9;padding:10px 14px;font:500 15px/1 Oswald,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#2f5a36;text-decoration:none}.games a:hover{border-color:#437749}
 .grid img{width:100%;aspect-ratio:4/3;object-fit:contain}.grid b{display:block;font-weight:700;margin:8px 0 4px}
-@media (max-width:760px){.prod{grid-template-columns:1fr}h1{font-size:30px}}`;
+.dock{display:none}
+@media (max-width:760px){.prod{grid-template-columns:1fr}h1{font-size:30px}}
+@media (max-width:600px){body{padding-bottom:calc(54px + env(safe-area-inset-bottom))}.in{padding:20px 16px}
+.top .in{padding:8px 16px;gap:14px}.top img{width:44px}.top a{font-size:13px}
+h1{font-size:26px}.price{font-size:32px}.prod{gap:16px}.pic{padding:10px}
+.stock:not(.out),.st:not(.out){display:none}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid a{padding:8px;font-size:15px}.grid img{aspect-ratio:1/1}
+.grid b{font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.games{flex-wrap:nowrap;overflow-x:auto;margin:16px -16px;padding:0 16px 4px;scrollbar-width:none}.games a{flex:none}
+.btn{display:block;text-align:center;margin:8px 0}
+.dock{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;z-index:10;background:#16281b;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 12px rgba(0,0,0,.18)}
+.dock a{display:flex;align-items:center;justify-content:center;min-height:54px;color:#fff;text-decoration:none;font:500 13px/1 Oswald,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.08em}
+.dock a+a{box-shadow:inset 1px 0 rgba(255,255,255,.14)}.dock a:focus-visible{outline:2px solid #cfe3c8;outline-offset:-4px}}`;
 
 function page({ title, desc, url, image, body, ld }) {
   return `<!DOCTYPE html><html lang="en-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -169,9 +181,10 @@ function page({ title, desc, url, image, body, ld }) {
 <header class="top"><div class="in"><a href="https://kungfuteacalgary.ca/"><img src="https://kungfuteacalgary.ca/images/131/25787360/20200218_Calgarylogo-mUAYca5tzNiupncMJFWToA.png" alt="Kung Fu Tea Calgary home"></a>
 <a href="${BASE}/">All cards and games</a><a href="${SHOP_PAGE}">KFT Hobbies</a></div></header>
 <main>${body}</main>
-<footer class="visit"><div class="in"><p class="eyebrow">Visit KFT Hobbies · NE Calgary</p><h2>Inside Kung Fu Tea Huntington</h2>
+<footer class="visit" id="visit"><div class="in"><p class="eyebrow">Visit KFT Hobbies · NE Calgary</p><h2>Inside Kung Fu Tea Huntington</h2>
 <p>${STORE.street}, ${STORE.city}, ${STORE.region}<br>${HOURS}</p><p><a href="${MAPS}">Get directions →</a> · <a href="https://discord.gg/ZrfxZWkZ9J">Join our Discord →</a></p>
-<p class="small">Stock and prices update from the shop several times a day. Prices are shown before GST.</p></div></footer></body></html>`;
+<p class="small">Stock and prices update from the shop several times a day. Prices are shown before GST.</p></div></footer>
+<nav class="dock" aria-label="Jump to"><a href="/">All stock</a><a href="#visit">Visit</a><a href="${MAPS}">Directions</a><a href="https://discord.gg/ZrfxZWkZ9J">Discord</a></nav></body></html>`;
 }
 
 function productPage(it, photo) {
@@ -196,7 +209,7 @@ ${pub ? `<p class="small">Not affiliated with or endorsed by ${esc(pub)}.</p>` :
 }
 
 function grid(items, photos) {
-  return `<ul class="grid">${items.map(it => `<li><a href="/${it.slug}/">${photos[it.slug] ? `<img src="/${photos[it.slug]}" alt="" loading="lazy">` : ""}<b>${esc(it.name)}</b>${money(it.sale || it.price)} · ${esc(stockOf(it).label)}</a></li>`).join("\n")}</ul>`;
+  return `<ul class="grid">${items.map(it => `<li><a href="/${it.slug}/">${photos[it.slug] ? `<img src="/${photos[it.slug]}" alt="" loading="lazy">` : ""}<b>${esc(it.name)}</b>${money(it.sale || it.price)}<span class="st ${stockOf(it).cls}"> · ${esc(stockOf(it).label)}</span></a></li>`).join("\n")}</ul>`;
 }
 function gameLinks(games) { return `<p class="games">${games.map(g => `<a href="/${GAME_PAGES[g].slug}/">${esc(GAME_PAGES[g].title.replace(/ in Calgary$/, ""))}</a>`).join("")}</p>`; }
 
