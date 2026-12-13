@@ -163,7 +163,7 @@ h1,h2{font:700 38px/1.1 Oswald,"Arial Narrow",sans-serif;text-transform:uppercas
 @media (max-width:600px){body{padding-bottom:calc(54px + env(safe-area-inset-bottom))}.in{padding:20px 16px}
 .top .in{padding:8px 16px;gap:14px}.top img{width:44px}.top a{font-size:13px}
 h1{font-size:26px}.price{font-size:32px}.prod{gap:16px}.pic{padding:10px}
-.stock:not(.out),.st:not(.out){display:none}
+.st:not(.out){display:none}
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid a{padding:8px;font-size:15px}.grid img{aspect-ratio:1/1}
 .grid b{font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .games{flex-wrap:nowrap;overflow-x:auto;margin:16px -16px;padding:0 16px 4px;scrollbar-width:none}.games a{flex:none}
