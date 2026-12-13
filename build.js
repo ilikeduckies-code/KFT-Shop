@@ -149,6 +149,7 @@ h1,h2{font:700 38px/1.1 Oswald,"Arial Narrow",sans-serif;text-transform:uppercas
 .price{font:700 40px/1 Oswald,"Arial Narrow",sans-serif;margin:8px 0}.was{color:#5a5f58;text-decoration:line-through;font-size:22px;margin-right:10px}
 .tag{display:inline-block;background:#1b4526;color:#fff;font:500 14px/1 Oswald,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.1em;padding:8px 10px}
 .stock{font:500 17px/1.3 Oswald,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.06em;margin:14px 0}.stock.ok{color:#1b4526}.stock.low{color:#8a6100}.stock.crit{color:#e23a1a}.stock.out{color:#6b6b66}
+.st.ok{color:#1b4526}.st.low{color:#8a6100}.st.crit{color:#e23a1a}.st.out{color:#6b6b66}
 .deal{background:#fff4c2;border:2px dashed #e23a1a;padding:10px 14px;margin:14px 0}
 .btn{display:inline-block;background:#437749;color:#fff;font:500 17px/1 Oswald,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.07em;padding:15px 24px;text-decoration:none;margin:8px 12px 8px 0}
 .btn.alt{background:transparent;color:#2f5a36;box-shadow:inset 0 0 0 2px #2f5a36}
@@ -163,7 +164,7 @@ h1,h2{font:700 38px/1.1 Oswald,"Arial Narrow",sans-serif;text-transform:uppercas
 @media (max-width:600px){body{padding-bottom:calc(54px + env(safe-area-inset-bottom))}.in{padding:20px 16px}
 .top .in{padding:8px 16px;gap:14px}.top img{width:44px}.top a{font-size:13px}
 h1{font-size:26px}.price{font-size:32px}.prod{gap:16px}.pic{padding:10px}
-.st:not(.out){display:none}
+.st{display:block;font-size:13px}.st .dot{display:none}
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid a{padding:8px;font-size:15px}.grid img{aspect-ratio:1/1}
 .grid b{font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .games{flex-wrap:nowrap;overflow-x:auto;margin:16px -16px;padding:0 16px 4px;scrollbar-width:none}.games a{flex:none}
@@ -209,7 +210,7 @@ ${pub ? `<p class="small">Not affiliated with or endorsed by ${esc(pub)}.</p>` :
 }
 
 function grid(items, photos) {
-  return `<ul class="grid">${items.map(it => `<li><a href="/${it.slug}/">${photos[it.slug] ? `<img src="/${photos[it.slug]}" alt="" loading="lazy">` : ""}<b>${esc(it.name)}</b>${money(it.sale || it.price)}<span class="st ${stockOf(it).cls}"> · ${esc(stockOf(it).label)}</span></a></li>`).join("\n")}</ul>`;
+  return `<ul class="grid">${items.map(it => `<li><a href="/${it.slug}/">${photos[it.slug] ? `<img src="/${photos[it.slug]}" alt="" loading="lazy">` : ""}<b>${esc(it.name)}</b>${money(it.sale || it.price)}<span class="st ${stockOf(it).cls}"><span class="dot"> · </span>${esc(stockOf(it).label)}</span></a></li>`).join("\n")}</ul>`;
 }
 function gameLinks(games) { return `<p class="games">${games.map(g => `<a href="/${GAME_PAGES[g].slug}/">${esc(GAME_PAGES[g].title.replace(/ in Calgary$/, ""))}</a>`).join("")}</p>`; }
 
