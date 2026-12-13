@@ -23,3 +23,12 @@ assert.strictEqual(items[1].price, 9.99);
 assert.strictEqual(stockOf(items[0]).avail, "LimitedAvailability"); // 1 of 12
 assert.strictEqual(stockOf(items[1]).avail, "OutOfStock");
 console.log("ok");
+
+const { titleName, groupOf, GAME_PAGES } = require("./build.js");
+assert.strictEqual(titleName("Riftbound - League of Legends TCG - Vendetta - Booster Display"), "Riftbound Vendetta Booster Box");
+for (const n of ["Sleeves: Eclipse", "One Piece CG", "Pokemon Tin", "Riftbound X", "MTG Playmat", "Gundam", "Yu-Gi-Oh", "Lorcana", "Azul"]) assert.ok(GAME_PAGES[groupOf(n)], "no game page for " + n);
+console.log("ok 2");
+const { inGame } = require("./build.js");
+const mat = { name: "Playmat: Riftbound Radiance", game: groupOf("Playmat: Riftbound Radiance") };
+assert.ok(mat.game === "Accessories" && inGame(mat, "Riftbound") && inGame(mat, "Accessories") && !inGame(mat, "Pokémon"));
+console.log("ok 3");

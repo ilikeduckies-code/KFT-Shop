@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [build.js, test.js]
+    paths: [build.js, test.js, indexnow.js]
 permissions:
   contents: write
 concurrency:
@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2   # IndexNow step diffs against the previous commit
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
@@ -31,4 +33,11 @@ jobs:
           else
             git commit -m "Update shop pages"
             git push
+          fi
+      - name: Tell Bing what changed (IndexNow)
+        if: success()
+        run: |
+          if [ "$(git log -1 --format=%s)" = "Update shop pages" ] || [ "${{ github.event_name }}" = "push" ]; then
+            sleep 90   # let GitHub Pages publish first, so Bing fetches the new version
+            git diff --name-only HEAD~1 HEAD -- docs | node indexnow.js
           fi
