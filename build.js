@@ -129,12 +129,12 @@ const HOURS = "Mon to Thu 12 pm – 9 pm · Fri and Sat 12 pm – 10 pm · Sun 1
 // The shop itself as an entity, for Google and AI answers ("card store in NE Calgary").
 const SHOP_ID = BASE + "/#store";
 const SHOP_LD = { "@context": "https://schema.org", "@type": "HobbyShop", "@id": SHOP_ID, name: STORE.name, alternateName: "KFT Hobbies", url: BASE + "/",
-  description: "Trading card and game store inside Kung Fu Tea Huntington in NE Calgary: Riftbound, Pokémon, One Piece, Magic: The Gathering, sleeves, dice and board games, with Riftbound play nights.",
+  description: "Trading cards and games at Kung Fu Tea Huntington in NE Calgary: Riftbound, Pokémon, One Piece, Magic: The Gathering, sleeves, dice and board games, with Riftbound play nights.",
   address: { "@type": "PostalAddress", streetAddress: STORE.street, addressLocality: STORE.city, addressRegion: STORE.region, addressCountry: STORE.country },
   openingHoursSpecification: [["Monday","Tuesday","Wednesday","Thursday","Sunday"], ["Friday","Saturday"]].map((d, i) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: d, opens: "12:00", closes: i ? "22:00" : "21:00" })),
   containedInPlace: { "@type": "CafeOrCoffeeShop", name: "Kung Fu Tea Huntington", url: "https://kungfuteacalgary.ca/" },
   sameAs: [SHOP_PAGE, "https://discord.gg/ZrfxZWkZ9J"], priceRange: "$" };
-const ABOUT = "KFT Hobbies is a trading card and game store inside Kung Fu Tea Huntington, 564 64 Ave NE, Calgary. We stock Riftbound, Pokémon, One Piece and Magic: The Gathering product, plus sleeves, dice and board games, and we run Riftbound play nights.";
+const ABOUT = "KFT Hobbies is the trading card and game side of Kung Fu Tea Huntington, 564 64 Ave NE, Calgary. We stock Riftbound, Pokémon, One Piece and Magic: The Gathering product, plus sleeves, dice and board games, and we run Riftbound play nights.";
 const MAPS = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Kung Fu Tea, 564 64 Ave NE, Calgary, AB");
 
 const CSS = `*{box-sizing:border-box}body{margin:0;background:#f5f2ea;color:#191b18;font:400 17px/1.6 Lato,system-ui,sans-serif}
@@ -182,7 +182,7 @@ function page({ title, desc, url, image, body, ld }) {
 <header class="top"><div class="in"><a href="https://kungfuteacalgary.ca/"><img src="https://kungfuteacalgary.ca/images/131/25787360/20200218_Calgarylogo-mUAYca5tzNiupncMJFWToA.png" alt="Kung Fu Tea Calgary home"></a>
 <a href="${BASE}/">All cards and games</a><a href="${SHOP_PAGE}">KFT Hobbies</a></div></header>
 <main>${body}</main>
-<footer class="visit" id="visit"><div class="in"><p class="eyebrow">Visit KFT Hobbies · NE Calgary</p><h2>Inside Kung Fu Tea Huntington</h2>
+<footer class="visit" id="visit"><div class="in"><p class="eyebrow">Visit KFT Hobbies · NE Calgary</p><h2>Kung Fu Tea Huntington</h2>
 <p>${STORE.street}, ${STORE.city}, ${STORE.region}<br>${HOURS}</p><p><a href="${MAPS}">Get directions →</a> · <a href="https://discord.gg/ZrfxZWkZ9J">Join our Discord →</a></p>
 <p class="small">Stock and prices update from the shop several times a day. Prices are shown before GST.</p></div></footer>
 <nav class="dock" aria-label="Jump to"><a href="/">All stock</a><a href="#visit">Visit</a><a href="${MAPS}">Directions</a><a href="https://discord.gg/ZrfxZWkZ9J">Discord</a></nav></body></html>`;
@@ -191,7 +191,7 @@ function page({ title, desc, url, image, body, ld }) {
 function productPage(it, photo) {
   const url = `${BASE}/${it.slug}/`, image = photo ? `${BASE}/${photo}` : null, s = stockOf(it), now = it.sale || it.price;
   const title = `${titleName(it.name)} in Calgary | KFT Hobbies`, gp = GAME_PAGES[it.game];
-  const desc = `${it.name}, ${s.avail === "OutOfStock" ? "sold out for now" : "in stock"} at KFT Hobbies inside Kung Fu Tea Huntington, NE Calgary. ${money(now)} before GST.`;
+  const desc = `${it.name}, ${s.avail === "OutOfStock" ? "sold out for now" : "in stock"} at Kung Fu Tea Huntington, NE Calgary. ${money(now)} before GST.`;
   const pub = PUBLISHER[it.game];
   const ld = { "@context": "https://schema.org", "@type": "Product", name: it.name, url, image: image ? [image] : undefined, category: it.game, brand: gp && gp.brand ? { "@type": "Brand", name: gp.brand } : undefined,
     description: desc,
@@ -203,7 +203,7 @@ function productPage(it, photo) {
 <p class="stock ${s.cls}">${esc(s.label)}</p>
 ${it.packs > 0 && it.packPrice > 0 ? `<p>Loose packs: ${money(it.packPrice)} each · ${it.packs} left</p>` : ""}
 ${it.deal ? `<p class="deal"><b>Deal:</b> ${esc(it.deal)}</p>` : ""}
-<p>Pick it up at KFT Hobbies, inside Kung Fu Tea Huntington in NE Calgary. Prices are shown before GST.</p>
+<p>Pick it up at Kung Fu Tea Huntington in NE Calgary. Prices are shown before GST.</p>
 <a class="btn" href="${MAPS}">Get directions</a><a class="btn alt" href="/${gp.slug}/">More ${esc(it.game === "More Games" ? "board games" : it.game)}</a>
 ${pub ? `<p class="small">Not affiliated with or endorsed by ${esc(pub)}.</p>` : ""}</div></div></div>`;
   return page({ title, desc, url, image, body, ld });
@@ -217,17 +217,17 @@ function gameLinks(games) { return `<p class="games">${games.map(g => `<a href="
 function indexPage(items, photos, games) {
   const body = `<div class="in"><p class="eyebrow">KFT Hobbies · NE Calgary</p><h1>Trading cards and games in stock</h1>
 <p>${esc(ABOUT)} Stock below is live from our shelf. Prices are shown before GST.</p>${gameLinks(games)}${grid(items, photos)}</div>`;
-  return page({ title: "Trading Cards and Games in Stock in Calgary | KFT Hobbies", desc: "Live stock and prices for Riftbound, Pokémon, One Piece and more at KFT Hobbies inside Kung Fu Tea Huntington, NE Calgary.", url: `${BASE}/`, body, ld: SHOP_LD });
+  return page({ title: "Trading Cards and Games in Stock in Calgary | KFT Hobbies", desc: "Live stock and prices for Riftbound, Pokémon, One Piece and more at Kung Fu Tea Huntington, NE Calgary.", url: `${BASE}/`, body, ld: SHOP_LD });
 }
 
 function gamePage(game, items, photos, games) {
   const gp = GAME_PAGES[game], url = `${BASE}/${gp.slug}/`, inStock = items.filter(it => stockOf(it).avail !== "OutOfStock").length;
   const body = `<div class="in"><p class="eyebrow"><a href="/">All cards and games</a> · KFT Hobbies Calgary</p><h1>${esc(gp.title)}</h1>
-<p>${esc(gp.intro)} ${inStock} in stock now at KFT Hobbies, inside Kung Fu Tea Huntington, 564 64 Ave NE, Calgary. Stock is live from our shelf and prices are shown before GST.</p>
+<p>${esc(gp.intro)} ${inStock} in stock now at Kung Fu Tea Huntington, 564 64 Ave NE, Calgary. Stock is live from our shelf and prices are shown before GST.</p>
 ${grid(items, photos)}${gameLinks(games.filter(g => g !== game))}${PUBLISHER[game] ? `<p class="small">Not affiliated with or endorsed by ${esc(PUBLISHER[game])}.</p>` : ""}</div>`;
   const ld = [SHOP_LD, { "@context": "https://schema.org", "@type": "CollectionPage", name: gp.title, url, about: game,
     mainEntity: { "@type": "ItemList", itemListElement: items.map((it, i) => ({ "@type": "ListItem", position: i + 1, url: `${BASE}/${it.slug}/`, name: it.name })) } }];
-  return page({ title: `${gp.title} | KFT Hobbies`, desc: `${gp.intro} ${inStock} in stock now at KFT Hobbies inside Kung Fu Tea Huntington, NE Calgary.`.slice(0, 160), url, body, ld });
+  return page({ title: `${gp.title} | KFT Hobbies`, desc: `${gp.intro} ${inStock} in stock now at Kung Fu Tea Huntington, NE Calgary.`.slice(0, 160), url, body, ld });
 }
 
 async function main() {
