@@ -288,17 +288,22 @@ function pour(b, hold = 2600) {
 const loadGsap = () => window.gsap ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
 // Biggest day-over-day moves in TCGplayer market price, scrolling under the header. Tapping one searches for that card.
 function ticker(onPick) {
-  const m = DATA && DATA.movers; if (!m) return;
-  const list = m.up.map(x => ({ ...x, d: 1 })).concat(m.down.map(x => ({ ...x, d: -1 }))).filter(x => card(x.id));
+  if (!DATA) return;
+  const m = DATA.movers;
+  let list = m ? m.up.map(x => ({ ...x, d: 1 })).concat(m.down.map(x => ({ ...x, d: -1 }))).filter(x => card(x.id)) : [];
+  // No price moves yet (needs two price days): show today's 20 most valuable cards instead.
+  const top = !list.length;
+  if (top) list = DATA.cards.flatMap(c => versionsOf(c).filter(v => cadOf(c, v) != null).map(ver => ({ id: c.id, ver, d: 0 }))).sort((a, b) => cadOf(card(b.id), b.ver) - cadOf(card(a.id), a.ver)).slice(0, 20);
   if (!list.length) return;
   const day = s => new Date(s + "T12:00").toLocaleDateString("en-CA", { month: "short", day: "numeric" });
   const item = x => { const c = card(x.id), now = cadOf(c, x.ver);
+    if (!x.d) return `<button type="button" class="tk-i" data-id="${c.id}" title="${esc(label(c))}">${esc(c.n.split(",")[0])}${x.ver === "F" ? " <small>foil</small>" : ""} <small>${esc(c.s)} ${esc(c.no.split("/")[0])}</small> <b>${money(now)}</b></button>`;
     return `<button type="button" class="tk-i ${x.d > 0 ? "up" : "dn"}" data-id="${c.id}" title="${esc(label(c))} · ${money(x.from * DATA.rate.usdcad)} → ${money(x.to * DATA.rate.usdcad)} CAD">
       <span class="tk-a" aria-hidden="true">${x.d > 0 ? "▲" : "▼"}</span>${esc(c.n.split(",")[0])}${x.ver === "F" ? " <small>foil</small>" : ""} <small>${esc(c.s)} ${esc(c.no.split("/")[0])}</small>
       <b>${now == null ? "" : money(now)}</b><span class="tk-p" data-p="${x.pct}">${x.pct > 0 ? "+" : ""}${x.pct.toFixed(1)}%</span></button>`; };
   const row = list.map(item).join("");
-  document.querySelector("header.top").insertAdjacentHTML("afterend", `<div class="ticker" role="region" aria-label="Biggest price moves">
-    <div class="tk-l">Price moves<small>${day(m.from)} → ${day(m.to)} · TCGplayer</small></div>
+  document.querySelector("header.top").insertAdjacentHTML("afterend", `<div class="ticker" role="region" aria-label="${top ? "Most valuable cards" : "Biggest price moves"}">
+    <div class="tk-l">${top ? `Top cards<small>Today · TCGplayer</small>` : `Price moves<small>${day(m.from)} → ${day(m.to)} · TCGplayer</small>`}</div>
     <div class="tk-win"><div class="tk-track"><div class="tk-set">${row}</div><div class="tk-set" aria-hidden="true">${row}</div></div></div></div>`);
   const bar = $(".ticker");
   bar.onclick = e => { const b = e.target.closest(".tk-i"); if (b && onPick) onPick(card(+b.dataset.id)); };
