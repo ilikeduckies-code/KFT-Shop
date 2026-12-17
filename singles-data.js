@@ -11,23 +11,6 @@ const SETS = { OGN: "Origins", OGS: "Origins: Proving Grounds", SFD: "Spiritforg
 
 const get = async (url, as = "json") => { const r = await fetch(url, { headers: { "user-agent": "kft-singles-builder" } }); if (!r.ok) throw new Error(url + " → " + r.status); return as === "json" ? r.json() : r.text(); };
 
-// Vendors' public Collectr showcases, for the vendor's tab on the request page. Each vendor links theirs in Terms & settings.
-async function showcases() {
-  const cfg = fs.readFileSync(path.join(__dirname, "docs", "singles", "config.js"), "utf8"), url = /url:\s*"([^"]+)"/.exec(cfg)[1], key = /anonKey:\s*"([^"]+)"/.exec(cfg)[1];
-  const r = await fetch(url + "/rest/v1/vendors_public?select=id,name,collectr&collectr=not.is.null", { headers: { apikey: key, authorization: "Bearer " + key } });
-  if (!r.ok) throw new Error("vendors → " + r.status);
-  return Object.fromEntries((await r.json()).map(v => [v.id, { name: v.name, handle: v.collectr }]));
-}
-async function showcase(handle) {
-  // Collectr has no public API; its showcase page embeds the portfolio as JSON. Its product_id is TCGplayer's, same as our card ids.
-  const html = (await get(`https://app.getcollectr.com/showcase/profile/@${handle}`, "text")).replace(/\\"/g, '"');
-  const out = [], seen = new Set();
-  for (const m of html.matchAll(/\{"product_id":"(\d+)"[^{}]*?"quantity":"(\d+)"[^{}]*?"product_sub_type":"([^"]*)"/g)) {
-    const id = +m[1], ver = m[3] === "Foil" ? "F" : "N";
-    if (+m[2] > 0 && !seen.has(id + ver)) { seen.add(id + ver); out.push({ id, ver }); }
-  }
-  return out;
-}
 
 async function riotImages() {
   // The gallery page embeds every card as JSON; we only keep the image file per "SET-NUM".
@@ -77,20 +60,11 @@ async function main() {
   }
   if (cards.length < 500) throw new Error(`only ${cards.length} cards; refusing to publish`);
   // no build timestamp: the file only changes when prices or the rate do, so the bot commits once a day, not every run
-  // A Collectr hiccup must not break prices: keep the last good showcase instead.
-  let old = {}; try { old = JSON.parse(fs.readFileSync(OUT, "utf8")).showcase || {}; } catch (e) {}
-  const ids = new Set(cards.map(c => c.id)), show = {};
-  let list = null; try { list = await showcases(); } catch (e) { console.warn(`vendor list: ${e.message}; keeping the last showcases`); Object.assign(show, old); }
-  for (const [v, s] of Object.entries(list || {})) {
-    try { const list = (await showcase(s.handle)).filter(x => ids.has(x.id)); if (!list.length) throw new Error("no Riftbound cards found");
-      show[v] = { name: s.name, url: `https://app.getcollectr.com/showcase/profile/@${s.handle}`, cards: list }; }
-    catch (e) { console.warn(`Collectr ${s.handle}: ${e.message}; keeping the last copy`); if (old[v]) show[v] = old[v]; }
-  }
   const movers = priceMovers(cards, updated.trim().slice(0, 10), HIST, usdcad);
-  const data = { prices: updated.trim(), rate: { usdcad, date: obs.d }, sets: SETS, cards, showcase: show, movers };
+  const data = { prices: updated.trim(), rate: { usdcad, date: obs.d }, sets: SETS, cards, movers };
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(data));
-  console.log(`${cards.length} cards, ${cards.filter(c => c.img).length} with Riot images, USD/CAD ${usdcad} (${obs.d}), showcase: ${Object.entries(show).map(([v, s]) => v + " " + s.cards.length).join(", ") || "none"}`);
+  console.log(`${cards.length} cards, ${cards.filter(c => c.img).length} with Riot images, USD/CAD ${usdcad} (${obs.d})`);
 }
 // Adds today's prices to the history file and returns the biggest day-over-day moves (USD, TCGplayer market).
 function priceMovers(cards, day, file = HIST, rate = 1) {

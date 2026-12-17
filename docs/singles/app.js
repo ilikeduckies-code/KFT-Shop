@@ -47,14 +47,8 @@ const haveOf = l => l.dropped ? 0 : l.have ?? (l.bring === false ? 0 : l.qty);
 const DISCORD = "https://discord.gg/ZrfxZWkZ9J";
 // A request line's price now: a firm price stays put, a market price follows the market.
 const lineNow = l => l.firm ? l.est : cadOf(card(l.id), l.ver);
-// A vendor's showcase: their Collectr cards plus cards they added by hand, each with a firm price or null (market).
-function showcaseOf(vid, stock) {
-  const out = new Map(), sv = (DATA.showcase || {})[vid];
-  if (sv) sv.cards.forEach(x => out.set(x.id + x.ver, { id: x.id, ver: x.ver, price: null, added: false }));
-  (stock || []).forEach(r => { const k = r.id + r.ver, o = out.get(k);
-    if (o) o.price = r.price; else if (r.added) out.set(k, { id: r.id, ver: r.ver, price: r.price, added: true }); });
-  return [...out.values()].filter(x => card(x.id));
-}
+// A vendor's showcase: the cards they added or imported, each with a firm price or null (market).
+const showcaseOf = (vid, stock) => (stock || []).filter(r => r.added && card(r.id));
 // "Save your code" box: no accounts, so the code is the only way back to a request.
 function keepCodeHTML(code, kind) {
   const url = location.origin + location.pathname.replace(/[^/]*$/, "") + "status.html?code=" + code;
@@ -224,7 +218,7 @@ const DEMO = (() => {
     async dropLine(c, n) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.lines.find(l => l.n === n).dropped = true; put(d); },
     async noStock(c) { const d = get(), o = byCode(d, c); o.lines.forEach(l => { l.have = 0; l.bring = false; }); Object.assign(o, { status: "unfilled", confirm: "asked", closed: new Date().toISOString() }); put(d); },
     async stock(vid) { return (get().stock || []).filter(r => r.vendorId === vid); },
-    async saveStock(r) { const d = get(); d.stock = (d.stock || []).filter(x => !(x.vendorId === r.vendorId && x.id === r.id && x.ver === r.ver)); d.stock.push(r); put(d); },
+    async saveStock(rs) { const d = get(); for (const r of [].concat(rs)) { d.stock = (d.stock || []).filter(x => !(x.vendorId === r.vendorId && x.id === r.id && x.ver === r.ver)); d.stock.push(r); } put(d); },
     async delStock(r) { const d = get(); d.stock = (d.stock || []).filter(x => !(x.vendorId === r.vendorId && x.id === r.id && x.ver === r.ver)); put(d); },
   };
 })();
@@ -285,7 +279,7 @@ const SUPA = (() => {
     async dropLine(code, n) { must(await (await client()).rpc("drop_line", { p_code: code, p_n: n })); },
     async noStock(code) { const c = await client(); must(await c.from("order_lines").update({ have: 0, bring: false }).eq("code", code)); must(await c.rpc("ask_player", { p_code: code })); },
     async stock(vid) { return must(await (await client()).from("vendor_stock").select("*").eq("vendor_id", vid)).map(r => ({ vendorId: r.vendor_id, id: r.card_id, ver: r.ver, added: r.added, price: r.price == null ? null : +r.price })); },
-    async saveStock(r) { must(await (await client()).from("vendor_stock").upsert({ vendor_id: r.vendorId, card_id: r.id, ver: r.ver, added: r.added, price: r.price })); },
+    async saveStock(rs) { must(await (await client()).from("vendor_stock").upsert([].concat(rs).map(r => ({ vendor_id: r.vendorId, card_id: r.id, ver: r.ver, added: r.added, price: r.price })))); },
     async delStock(r) { must(await (await client()).from("vendor_stock").delete().eq("vendor_id", r.vendorId).eq("card_id", r.id).eq("ver", r.ver)); },
   };
 })();

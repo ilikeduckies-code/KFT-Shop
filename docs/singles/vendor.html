@@ -185,29 +185,59 @@ function drawList() {
 let stock = null;
 async function showcase() {
   $("#pane").innerHTML = `<p class="lead" style="font-size:17px">These cards show on your tab under Find cards. Leave a price blank to follow the market, or set a firm price that won't change.</p>
-    <div class="row2" style="align-items:start;max-width:900px;margin-top:16px"><div><label for="col">Collectr showcase link</label><div class="findrow"><input id="col" placeholder="https://app.getcollectr.com/showcase/profile/@yourname" value="${me.collectr ? "https://app.getcollectr.com/showcase/profile/@" + esc(me.collectr) : ""}"><button class="btn small" id="colSave">Save</button></div>
-      <p class="note" id="colMsg">Your Riftbound cards from Collectr are added within 3 hours of saving, then refreshed every 3 hours.</p></div>
-      <div><label>Add a single card</label><div class="drop"><input id="add" placeholder="Search a card to add" autocomplete="off" role="combobox" aria-expanded="false"><ul id="addList" role="listbox" hidden></ul></div><p class="note">For cards that aren't on Collectr.</p></div></div>
-    <table id="sc" style="margin-top:18px"><thead><tr><th></th><th>Card</th><th>Version</th><th>From</th><th class="num">Market</th><th>Firm price</th><th></th></tr></thead><tbody><tr><td colspan="7" class="empty">Loading…</td></tr></tbody></table>`;
-  $("#colSave").onclick = () => { const v = $("#col").value.trim(), h = v ? (/@?([A-Za-z0-9_.-]{1,40})\/?$/.exec(v) || [])[1] : "";
-    if (v && !h) { $("#colMsg").textContent = "That doesn't look like a Collectr showcase link."; return; }
-    me.collectr = h || ""; act(API.saveVendor(me), () => $("#colMsg").textContent = h ? `Saved @${h}. Your cards show up within 3 hours.` : "Removed. Your Collectr cards drop off at the next refresh."); };
+    <div class="row2" style="align-items:start;max-width:900px;margin-top:16px"><div><label for="imp">Import a card list</label><textarea id="imp" rows="4" placeholder="Paste a CSV or a list, one card per line:&#10;2 Ahri, Alluring&#10;OGN-066 foil"></textarea>
+      <div class="acts" style="margin-top:8px"><button class="btn small" id="impGo">Import</button><label class="btn ghost small">Choose file<input type="file" id="impFile" accept=".csv,.txt,text/csv,text/plain" hidden></label></div>
+      <p class="note" id="impMsg">Works with CSV exports from TCGplayer, Collectr and most collection apps, or a typed list. Cards are matched by TCGplayer product ID, set and number, or name.</p></div>
+      <div><label for="add">Add a single card</label><div class="drop"><input id="add" placeholder="Search a card to add" autocomplete="off" role="combobox" aria-expanded="false"><ul id="addList" role="listbox" hidden></ul></div></div></div>
+    <table id="sc" style="margin-top:18px"><thead><tr><th></th><th>Card</th><th>Version</th><th class="num">Market</th><th>Firm price</th><th></th></tr></thead><tbody><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table>`;
+  $("#impFile").onchange = async e => { const f = e.target.files[0]; if (f) $("#imp").value = await f.text(); e.target.value = ""; };
+  $("#impGo").onclick = () => { const { rows, miss } = parseCardList($("#imp").value), had = new Map(stock.map(x => [x.id + x.ver, x]));
+    if (!rows.length) { $("#impMsg").textContent = miss.length ? `No cards matched. First line not found: ${miss[0]}` : "Paste a list or choose a file first."; return; }
+    const add = rows.map(r => ({ vendorId: me.id, id: r.id, ver: r.ver, added: true, price: had.get(r.id + r.ver)?.price ?? null }));
+    act(API.saveStock(add), () => { const keys = new Set(add.map(r => r.id + r.ver)); stock = stock.filter(x => !keys.has(x.id + x.ver)).concat(add); drawShowcase(); $("#imp").value = "";
+      $("#impMsg").textContent = `Added ${add.length} card${add.length === 1 ? "" : "s"}.` + (miss.length ? ` ${miss.length} line${miss.length === 1 ? "" : "s"} not matched: ${miss.slice(0, 5).join(" · ")}${miss.length > 5 ? " …" : ""}` : ""); }); };
   picker($("#add"), $("#addList"), c => { const ver = versionsOf(c).find(v => cadOf(c, v) != null) || "N", r = { vendorId: me.id, id: c.id, ver, added: true, price: null };
     act(API.saveStock(r), () => { stock = stock.filter(x => !(x.id === r.id && x.ver === r.ver)).concat(r); drawShowcase(); }); });
   try { stock = await API.stock(me.id); } catch (e) { $("#sc tbody").innerHTML = `<tr><td colspan="7" class="warn">${esc(oops(e))}</td></tr>`; return; }
   drawShowcase();
 }
+// Card list import: CSV with a header row (TCGplayer, Collectr and similar exports) or plain lines like "2x Ahri, Alluring" / "OGN-066 foil".
+function parseCardList(text) {
+  const low = x => String(x || "").toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim(), num = x => String(x || "").split("/")[0].replace(/^0+(?=\d)/, "");
+  const byName = new Map(), byNo = new Map(), setOf = new Map();
+  for (const c of DATA.cards) { for (const k of [low(label(c)), low(c.n)]) if (!byName.has(k) || !c.v) byName.set(k, c); byNo.set(c.s + "-" + num(c.no), byNo.get(c.s + "-" + num(c.no)) || c); }
+  for (const [k, n] of Object.entries(DATA.sets)) { setOf.set(k.toLowerCase(), k); setOf.set(low(n), k); }
+  const ver = (c, foil) => { const vs = versionsOf(c); return vs.includes(foil ? "F" : "N") ? (foil ? "F" : "N") : vs[0] || "N"; };
+  const isFoil = t => /foil/i.test(t) && !/non[- ]?foil|^normal$/i.test(t.trim());
+  const cells = line => { const out = []; let cur = "", q = false, sep = line.includes("\t") ? "\t" : line.includes(";") && !line.includes(",") ? ";" : ",";
+    for (const ch of line) { if (ch === '"') q = !q; else if (ch === sep && !q) { out.push(cur.trim()); cur = ""; } else cur += ch; } out.push(cur.trim()); return out; };
+  const lines = text.split(/\r?\n/).filter(l => l.trim()), rows = new Map(), miss = [];
+  const add = (c, foil, line) => c ? rows.set(c.id + ver(c, foil), { id: c.id, ver: ver(c, foil) }) : miss.push(line.slice(0, 60));
+  const head = lines.length > 1 ? cells(lines[0]).map(low) : [], col = re => head.findIndex(h => re.test(h));
+  const ci = { id: col(/product ?id|tcgplayer ?id/), qty: col(/^(qty|quantity|count|total quantity)$/), name: col(/^(product name|card name|name|simple name|card)$/),
+    set: col(/^(set|set name|set code|edition|expansion)$/), no: col(/number|^no\.?$|^#$/), pr: col(/printing|finish|foil|variance|variant|sub ?type|treatment/) };
+  if (ci.id >= 0 || ci.name >= 0 || ci.no >= 0) {
+    for (const line of lines.slice(1)) { const r = cells(line), g = i => i >= 0 ? r[i] || "" : "";
+      if (ci.qty >= 0 && /^\s*0+(\.0+)?\s*$/.test(g(ci.qty))) continue; // owned 0: skip
+      const s = setOf.get(low(g(ci.set))), c = card(+g(ci.id)) || (s && byNo.get(s + "-" + num(g(ci.no)))) || byName.get(low(g(ci.name))) || byName.get(low(g(ci.name)).replace(/\s*\(.*\)$/, ""));
+      add(c, isFoil(g(ci.pr)) || / foil\b/i.test(g(ci.name)), line); }
+  } else for (const line of lines) {
+    let t = line.replace(/^\s*\d+\s*x?\s+/i, "").trim(); const foil = /\bfoil\b/i.test(t); t = t.replace(/\s*\b(foil|normal)\b\s*/ig, " ").trim();
+    const m = /\b([A-Za-z]{2,3})[\s-]?(\d{1,3})\b/.exec(t), s = m && setOf.get(m[1].toLowerCase());
+    add((s && byNo.get(s + "-" + num(m[2]))) || byName.get(low(t)) || byName.get(low(t.replace(/\s*\(.*\)$/, ""))), foil, line); }
+  return { rows: [...rows.values()], miss };
+}
 function drawShowcase() {
   const list = showcaseOf(me.id, stock).sort((a, b) => (cadOf(card(b.id), b.ver) || 0) - (cadOf(card(a.id), a.ver) || 0));
   $("#sc tbody").innerHTML = list.length ? list.map(x => { const c = card(x.id), m = cadOf(c, x.ver);
-    return `<tr data-id="${x.id}" data-v="${x.ver}" data-a="${x.added ? 1 : ""}"><td>${thumb(c)}</td><td>${esc(label(c))}<br><span class="mute">${esc(setLine(c))}</span></td><td>${VER[x.ver]}</td>
-      <td>${x.added ? "Added" : "Collectr"}</td><td class="num">${m == null ? "—" : money(m)}</td>
+    return `<tr data-id="${x.id}" data-v="${x.ver}"><td>${thumb(c)}</td><td>${esc(label(c))}<br><span class="mute">${esc(setLine(c))}</span></td><td>${VER[x.ver]}</td>
+      <td class="num">${m == null ? "—" : money(m)}</td>
       <td><input type="number" class="fp" min="0.01" step="0.01" inputmode="decimal" placeholder="Market" value="${x.price ?? ""}" style="width:110px" aria-label="Firm price for ${esc(label(c))}"></td>
-      <td>${x.added ? '<button class="link" data-del aria-label="Remove">✕</button>' : ""}</td></tr>`; }).join("")
-    : `<tr><td colspan="7" class="empty">No cards yet. Link your Collectr or add single cards above.</td></tr>`;
+      <td><button class="link" data-del aria-label="Remove">✕</button></td></tr>`; }).join("")
+    : `<tr><td colspan="6" class="empty">No cards yet. Import a list or add single cards above.</td></tr>`;
   $("#sc tbody").onchange = e => { if (!e.target.classList.contains("fp")) return; const tr = e.target.closest("tr"), price = +e.target.value > 0 ? Math.round(+e.target.value * 100) / 100 : null;
-    const r = { vendorId: me.id, id: +tr.dataset.id, ver: tr.dataset.v, added: !!tr.dataset.a, price }, keep = r.added || price != null;
-    act(keep ? API.saveStock(r) : API.delStock(r), () => { stock = stock.filter(x => !(x.id === r.id && x.ver === r.ver)).concat(keep ? [r] : []); }); };
+    const r = { vendorId: me.id, id: +tr.dataset.id, ver: tr.dataset.v, added: true, price };
+    act(API.saveStock(r), () => { stock = stock.filter(x => !(x.id === r.id && x.ver === r.ver)).concat(r); }); };
   $("#sc tbody").onclick = e => { if (e.target.dataset.del == null) return; const tr = e.target.closest("tr"), r = { vendorId: me.id, id: +tr.dataset.id, ver: tr.dataset.v };
     act(API.delStock(r), () => { stock = stock.filter(x => !(x.id === r.id && x.ver === r.ver)); drawShowcase(); }); };
 }
