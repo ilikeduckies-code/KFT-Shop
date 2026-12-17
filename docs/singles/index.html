@@ -83,7 +83,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
         <label for="vendor">Vendor</label><select id="vendor"></select>
         <label for="event">Pickup</label><select id="event"></select>
         <p class="note" id="eventNote"></p>
-        <div id="big" class="warn" hidden>Over $100? You can ask the vendor for another day, still at Kung Fu Tea Huntington. <label class="check"><input type="checkbox" id="otherDay"> Ask for another day</label></div>
+        <div id="big" class="warn" hidden>Over $100? You can ask the vendor for another day, still at Kung Fu Tea Huntington. <label class="check"><input type="checkbox" id="otherDay"> Ask for another day</label><div id="ptimeWrap" hidden><label for="ptime">Pickup time</label><select id="ptime"></select></div></div>
         <div class="row2"><div><label for="nick">Nickname</label><input id="nick" required maxlength="30" autocomplete="nickname"></div>
         <div><label for="email">Email (optional)</label><input id="email" type="email" autocomplete="email"></div></div>
         <p class="note" style="margin-top:6px">With an email we send your estimate and updates. Vendors never see it.</p>
@@ -162,8 +162,7 @@ loadCards().then(() => {
         $("#shopNote").hidden = !shop; if (shop) $("#shopNote").innerHTML = `Cards ${esc(v.name)} has listed. A <b>firm</b> price is set by the vendor and doesn't follow the market.${sv ? ` From <a href="${esc(sv.url)}" target="_blank" rel="noopener">their Collectr</a> and cards they added.` : ""}`;
         run(); }; }
     run(); }).catch(e => $("#sendMsg").textContent = oops(e));
-  $("#event").innerHTML = nextEvents().map(e => `<option value="${e.iso}">${fmtDate(e.date)}, ${e.time}</option>`).join("");
-  $("#eventNote").textContent = `At ${PLACE}. Requests made on a game night go to the next one.`;
+  setPickup();
 }).catch(e => { $("#grid").innerHTML = `<p class="warn">Card list didn't load. Refresh to try again.</p>`; console.error(e); });
 
 function run() {
@@ -185,7 +184,17 @@ function more() {
 }
 $("#more").onclick = () => { more(); draw(); };
 magnetic($("#grid"), ".vers button");
-$("#vendor").onchange = run; // firm prices are per vendor
+$("#vendor").onchange = run;
+// Pickup: the next game nights, or with "another day" any day in the next two weeks after 6 p.m.
+function setPickup() {
+  const other = $("#otherDay").checked; $("#ptimeWrap").hidden = !other;
+  $("#event").innerHTML = other ? pickupDays().map(p => `<option value="${p.iso}">${fmtDate(p.date)}</option>`).join("")
+    : nextEvents().map(e => `<option value="${e.iso}">${fmtDate(e.date)}, ${e.time}</option>`).join("");
+  $("#eventNote").textContent = other ? `Any day after 6 p.m. at ${PLACE}. It closes at 9 p.m., 10 p.m. on Friday and Saturday.` : `At ${PLACE}. Requests made on a game night go to the next one.`;
+  setTimes();
+}
+function setTimes() { if ($("#otherDay").checked) $("#ptime").innerHTML = pickupTimes(new Date($("#event").value + "T12:00")).map(t => `<option value="${t}">${fmtTime(t)}</option>`).join(""); }
+$("#otherDay").onchange = setPickup; $("#event").onchange = setTimes; // firm prices are per vendor
 let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(run, 120); };
 $("#sort").onchange = run;
 $("#grid").onclick = e => {
@@ -202,7 +211,7 @@ function draw() {
       <span class="r">${p == null ? "No price" : money(p * r.qty)}</span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card.</p>';
   $("#total").textContent = money(tot);
   $$("#grid .vers button").forEach(b => { const l = req.find(r => r.id === +b.closest(".card").dataset.id && r.ver === b.dataset.v); b.classList.toggle("added", !!l); if (l) b.dataset.n = l.qty; });
-  $("#big").hidden = tot < 100;
+  $("#big").hidden = tot < 100; if (tot < 100 && $("#otherDay").checked) { $("#otherDay").checked = false; setPickup(); }
   const n = req.reduce((a, r) => a + r.qty, 0); $("#mbar").hidden = !n; $("#mbarN").textContent = `${n} card${n === 1 ? "" : "s"} · ${money(tot)}`;
 }
 $("#lines").onclick = e => {
@@ -224,7 +233,7 @@ $("#send").onsubmit = async e => {
   if (!req.length) { $("#sendMsg").textContent = "Add at least one card first."; return; }
   const btn = $("#send").querySelector("button:last-of-type"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
   let code;
-  try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, otherDay: $("#otherDay").checked,
+  try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, otherDay: $("#otherDay").checked, time: $("#ptime").value,
     lines: req.map(r => ({ ...r, est: priceOf(card(r.id), r.ver), name: label(card(r.id)) })) }); }
   catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
   btn.disabled = false; req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added"));

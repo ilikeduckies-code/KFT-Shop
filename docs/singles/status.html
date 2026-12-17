@@ -39,7 +39,7 @@ async function show() {
       <div class="btns">${got ? `<button class="btn" id="yes">Yes, I'll pick up</button>` : ""}<button class="btn ghost" id="cancel2">Cancel request</button></div></div>`
     : r && open && it.confirm === "yes" ? `<div class="confirmed"><b>You confirmed pickup.</b> ${vn} is bringing ${got} card${got === 1 ? "" : "s"}. See you at game night.</div>` : "";
   $("#app").innerHTML = `<div class="eye">${r ? "Card request" : "Selling to a vendor"} · ${esc(it.vendor || "")}</div><h1>${esc(it.code)}</h1>
-    <p class="lead">${state}. ${it.status === "open" ? `Pickup ${ev ? fmtDate(ev.date) + ", " + ev.time : it.event} at Kung Fu Tea Huntington.` : ""}</p>
+    <p class="lead">${state}. ${it.status === "open" ? `Pickup ${pickupText(it) || (ev ? fmtDate(ev.date) + ", " + ev.time : it.event)} at Kung Fu Tea Huntington.` : ""}</p>
     ${it.status === "unfilled" ? `<div class="ask"><h2>Nothing to pick up</h2><p>${vn} doesn't have any of these cards right now, so this request is closed. You don't need to come in for it.</p><p class="note">Try again later, or join the Discord below to hear when cards come in.</p></div>` : ""}
     ${ask}<div style="margin-top:24px">${rows}</div>
     <div class="total"><span>${r ? "Estimate today" : "Their offer"}</span><span>${money(tot)}</span></div>

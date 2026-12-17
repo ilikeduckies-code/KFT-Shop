@@ -18,6 +18,12 @@ function nextEvents(n = 4, now = new Date()) {
   }
   return out;
 }
+// Another-day pickups: any day in the next two weeks, from 6 p.m. until half an hour before Kung Fu Tea Huntington closes
+// (9 p.m., 10 p.m. Friday and Saturday). place_order in singles/pickup.sql checks the same hours.
+const pickupDays = (n = 14, now = new Date()) => Array.from({ length: n }, (_, i) => { const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1); return { date, iso: date.toISOString().slice(0, 10) }; });
+const pickupTimes = d => { const out = []; for (let m = 18 * 60; m <= (d.getDay() >= 5 ? 21.5 : 20.5) * 60; m += 30) out.push(`${m / 60 | 0}:${m % 60 ? "30" : "00"}`); return out; };
+const fmtTime = t => `${t.split(":")[0] - 12}:${t.split(":")[1]} p.m.`;
+const pickupText = o => o.otherDay && o.time ? `${fmtDate(new Date(o.event + "T12:00"))}, ${fmtTime(o.time)}` : null;
 const fmtDate = d => d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" });
 
 /* ---------- Cards and prices ---------- */
@@ -199,7 +205,7 @@ const DEMO = (() => {
   return {
     async vendors() { return get().vendors.filter(v => v.active !== false); },
     async placeOrder(kind, o) { const d = get(), code = newCode(kind === "request" ? "RB" : "SL"); const v = d.vendors.find(x => x.id === o.vendorId);
-      d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, status: "open", created: new Date().toISOString(),
+      d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, time: o.otherDay ? o.time : null, status: "open", created: new Date().toISOString(),
         lines: o.lines.map((l, i) => ({ n: i + 1, id: l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, bring: true })) }); put(d); return code; },
     async getOrder(c) { const o = byCode(get(), c); return o ? { ...o, hasEmail: !!o.email, email: undefined } : null; },
     async cancel(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { o.status = "cancelled"; o.closed = new Date().toISOString(); put(d); } },
@@ -238,7 +244,7 @@ const SUPA = (() => {
     buyList: { defaultPay: { type: v.default_pay_type, value: +v.default_pay_value }, items: items.filter(i => i.vendor_id === v.id).sort((a, b) => a.position - b.position).map(i => ({ cardId: i.card_id, ver: i.ver, pay: i.pay_type ? { type: i.pay_type, value: +i.pay_value } : null })) },
     rules: rules.filter(r => r.vendor_id === v.id).sort((a, b) => a.position - b.position).map(r => ({ id: r.id, name: r.name, on: r.enabled, minQty: r.min_qty, pay: { type: r.pay_type, value: +r.pay_value },
       when: { minPrice: num(r.min_price), maxPrice: num(r.max_price), sets: r.sets, rarities: r.rarities, versions: r.versions } })) });
-  const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, status: o.status, closed: o.closed_at, created: o.created_at,
+  const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, time: o.pickup_time, status: o.status, closed: o.closed_at, created: o.created_at,
     confirm: o.confirm, askedAt: o.asked_at, repliedAt: o.replied_at, paid: o.paid == null ? null : +o.paid,
     lines: (o.order_lines || []).sort((a, b) => a.n - b.n).map(l => ({ n: l.n, id: l.card_id == null ? "bulk" : l.card_id, ver: l.ver, qty: l.qty, est: l.est == null ? null : +l.est, why: l.why, bring: l.bring, have: l.have, dropped: l.dropped, firm: l.firm })) });
   let vid = null;
@@ -247,7 +253,7 @@ const SUPA = (() => {
       const [vs, items, rules] = await Promise.all([c.from("vendors_public").select("*"), c.from("buy_list_items").select("*"), c.from("buy_rules").select("*")]).then(r => r.map(must));
       return vs.map(v => toVendor(v, items, rules)); },
     async placeOrder(kind, o) { const c = await client();
-      return must(await c.rpc("place_order", { p_kind: kind, p_vendor: o.vendorId, p_nick: o.nickname, p_email: o.email || "", p_event: o.event, p_other_day: !!o.otherDay,
+      return must(await c.rpc("place_order", { p_kind: kind, p_vendor: o.vendorId, p_nick: o.nickname, p_email: o.email || "", p_event: o.event, p_other_day: !!o.otherDay, p_time: o.otherDay ? o.time : null,
         p_lines: o.lines.map(l => ({ id: l.id === "bulk" ? null : l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, name: l.name || null })) })); },
     async getOrder(code) { const c = await client(); const o = must(await c.rpc("get_order", { p_code: code })); if (!o) return null;
       return { ...o, lines: (o.lines || []).map(l => ({ ...l, id: l.id == null ? "bulk" : l.id, est: l.est == null ? null : +l.est })) }; },
