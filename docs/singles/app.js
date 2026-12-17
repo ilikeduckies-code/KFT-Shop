@@ -188,7 +188,7 @@ const SEED_VENDOR = () => ({
   ],
 });
 const SEED = () => ({ vendors: [SEED_VENDOR()], orders: [] }); // kept for selfCheck
-function newCode(prefix) { const A = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; let s = ""; for (const n of crypto.getRandomValues(new Uint32Array(4))) s += A[n % A.length]; return prefix + "-" + s; }
+function newCode(prefix) { const A = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; let s = ""; for (const n of crypto.getRandomValues(new Uint32Array(6))) s += A[n % A.length]; return prefix + "-" + s; }
 
 // Preview: everything in localStorage.
 const DEMO = (() => {
@@ -289,7 +289,7 @@ const myCodes = () => { try { return JSON.parse(localStorage.getItem(MINE)) || [
 const rememberCode = c => { try { localStorage.setItem(MINE, JSON.stringify([c, ...myCodes().filter(x => x !== c)].slice(0, 20))); } catch (e) {} };
 { const place = API.placeOrder; API.placeOrder = async (k, o) => { const c = await place(k, o); rememberCode(c); return c; }; }
 // Plain-language message for a failed call.
-const oops = e => (console.error(e), "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
+const oops = e => (console.error(e), e && /^Too many/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
 
 /* ---------- Add buttons: magnetic pull and a liquid glass fill ---------- */
 const FINE = matchMedia("(hover:hover) and (pointer:fine)").matches, CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;

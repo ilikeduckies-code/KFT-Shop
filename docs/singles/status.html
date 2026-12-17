@@ -16,7 +16,7 @@ async function show() {
   try { it = code ? await API.getOrder(code) : null; } catch (e) { $("#app").innerHTML = `<p class="warn">${esc(oops(e))}</p>`; return; }
   const r = it && it.kind === "request";
   if (!it) { $("#app").innerHTML = `<div class="eye">My requests</div><h1>Find your request</h1>
-    <form id="f"><label for="c">Enter your code</label><div class="findrow"><input id="c" placeholder="RB-XXXX or SL-XXXX" autocapitalize="characters" value="${esc(code)}"><button class="btn">Open</button></div></form>
+    <form id="f"><label for="c">Enter your code</label><div class="findrow"><input id="c" placeholder="e.g. RB-7K2M9Q" autocapitalize="characters" value="${esc(code)}"><button class="btn">Open</button></div></form>
     ${code ? '<p class="warn">No request with that code. Check for typos.</p>' : ""}
     <p class="note">You got the code when you sent your request or offer. It starts with RB (buying) or SL (selling).</p>
     <div id="mine"></div>`;
