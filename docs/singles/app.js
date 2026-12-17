@@ -228,7 +228,7 @@ const SUPA = (() => {
   let sb = null;
   const client = async () => {
     if (sb) return sb;
-    if (!window.supabase) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"; s.onload = ok; s.onerror = () => no(new Error("Couldn't load Supabase")); document.head.append(s); });
+    if (!window.supabase) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"; s.integrity = "sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil"; s.crossOrigin = "anonymous"; s.onload = ok; s.onerror = () => no(new Error("Couldn't load Supabase")); document.head.append(s); });
     return sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
   };
   const must = ({ data, error }) => { if (error) throw error; return data; };
@@ -328,7 +328,7 @@ function pour(b, hold = 2600) {
 }
 
 /* ---------- Price movers ticker (GSAP) ---------- */
-const loadGsap = () => window.gsap ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
+const loadGsap = () => window.gsap ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"; s.integrity = "sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc"; s.crossOrigin = "anonymous"; s.onload = ok; s.onerror = no; document.head.append(s); });
 // Biggest day-over-day moves in TCGplayer market price, scrolling under the header. Tapping one searches for that card.
 function ticker(onPick) {
   if (!DATA) return;

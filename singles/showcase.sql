@@ -21,6 +21,9 @@ grant select (collectr) on vendors to authenticated; grant update (collectr) on 
 create or replace view vendors_public as
   select id, name, blurb, buying, terms_text, terms_pays, terms_condition, default_pay_type, default_pay_value, collectr from vendors where active;
 grant select on vendors_public to anon, authenticated;
+-- The view runs as its owner, so writes through it would skip row-level security: read-only for everyone.
+revoke insert, update, delete, truncate on vendors_public from anon, authenticated;
+revoke truncate on all tables in schema public from anon, authenticated; -- the API never needs it
 update vendors set collectr = 'j3origins' where id = 'j3' and collectr is null;
 
 -- 3. Cards a vendor adds by hand, and firm prices (also on Collectr cards: added = false means "price only").
