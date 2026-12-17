@@ -44,7 +44,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
   <h1>Ask for the cards.<br>Pick them up at game night.</h1>
   <p class="lead">Search a card or paste your deck. A local vendor brings what they have to the next game night, and you pay them at the table.</p>
   <div class="cta"><a class="btn" href="#find">Find cards</a><a class="btn ghost" href="sell.html">Sell your cards</a></div></div>
-  <div class="fan" id="fan"><div class="tag">Today's market estimate<b id="fanTag"></b></div></div>
+  <div class="fan" id="fan"><div class="tag"><span id="fanHead">Today's market estimate</span><b id="fanTag"></b></div></div>
 </div>
 
 <section class="cream" id="how"><div class="wrap">
@@ -122,16 +122,27 @@ const keepCart = () => localStorage.setItem(CART, JSON.stringify(req));
 
 loadCards().then(() => {
   selfCheck();
-  // Hero fan: three real showcase cards between $5 and $60 today.
-  const pick = DATA.cards.filter(c => c.img && c.r === "Showcase" && !/signature/i.test(c.v) && cadOf(c, "F") >= 5 && cadOf(c, "F") <= 60).sort((a, b) => cadOf(b, "F") - cadOf(a, "F"));
-  const fan = $("#fan"), three = [pick[4], pick[0], pick[9]].filter(Boolean);
-  three.forEach(c => fan.insertAdjacentHTML("afterbegin", `<img src="${imgOf(c, 500)}" alt="${esc(label(c))}">`));
-  $("#fanTag").textContent = three.map(c => `${c.n.split(",")[0]} ${money(cadOf(c, "F"))}`).join(" · ");
+  // Hero fan: the vendor's three most valuable portrait cards from their Collectr showcase, top card in the middle.
+  // Falls back to three showcase-rarity cards from the whole set if no vendor showcase is loaded.
+  const sv = Object.values(DATA.showcase || {})[0];
+  const own = sv ? sv.cards.map(x => ({ c: card(x.id), ver: x.ver })).filter(x => x.c && x.c.img && !isLand(x.c) && cadOf(x.c, x.ver) != null).sort((a, b) => cadOf(b.c, b.ver) - cadOf(a.c, a.ver)) : [];
+  let three;
+  if (own.length >= 3) {
+    three = [own[1], own[0], own[2]];
+    $("#fanHead").innerHTML = `Top cards in <a href="${esc(sv.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(sv.name)}'s binder</a>`;
+  } else {
+    const pick = DATA.cards.filter(c => c.img && c.r === "Showcase" && !/signature/i.test(c.v) && cadOf(c, "F") >= 5 && cadOf(c, "F") <= 60).sort((a, b) => cadOf(b, "F") - cadOf(a, "F"));
+    three = [pick[4], pick[0], pick[9]].filter(Boolean).map(c => ({ c, ver: "F" }));
+  }
+  const fan = $("#fan");
+  three.forEach(({ c }) => fan.insertAdjacentHTML("afterbegin", `<img src="${imgOf(c, 500)}" alt="${esc(label(c))}">`));
+  $("#fanTag").textContent = [three[1], three[0], three[2]].filter(Boolean).map(({ c, ver }) => `${c.n.split(",")[0]} ${money(cadOf(c, ver))}`).join(" · ");
   requestAnimationFrame(() => requestAnimationFrame(() => fan.classList.add("go")));
   // Set filter chips
   $("#sets").innerHTML = [["", "All sets"], ...Object.entries(DATA.sets).filter(([k]) => DATA.cards.some(c => c.s === k))].map(([k, n]) => `<button class="chip" data-s="${k}" aria-pressed="${k === ""}">${esc(n)}</button>`).join("");
   $("#sets").onclick = e => { const b = e.target.closest(".chip"); if (!b) return; setF = b.dataset.s; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x === b)); run(); };
   run(); draw();
+  ticker(c => { $("#q").value = c.n; setF = ""; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x.dataset.s === "")); run(); $("#find").scrollIntoView({ behavior: CALM ? "auto" : "smooth" }); });
   API.vendors().then(vs => $("#vendor").innerHTML = vs.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join("")).catch(e => $("#sendMsg").textContent = oops(e));
   $("#event").innerHTML = nextEvents().map(e => `<option value="${e.iso}">${fmtDate(e.date)}, ${e.time}</option>`).join("");
   $("#eventNote").textContent = `At ${PLACE}. Requests made on a game night go to the next one.`;
@@ -143,12 +154,12 @@ function run() {
   const top = c => Math.max(...versionsOf(c).map(v => cadOf(c, v) || 0), 0);
   if (sort === "high") results.sort((a, b) => top(b) - top(a)); else if (sort === "low") results.sort((a, b) => top(a) - top(b));
   shown = 0; $("#grid").innerHTML = ""; more(); draw();
-  $("#count").textContent = `${results.length} card${results.length === 1 ? "" : "s"}` + (q || setF ? "" : " in Riftbound") + ` · prices from ${DATA.prices.slice(0, 10)}`;
+  $("#count").textContent = `${results.length} card${results.length === 1 ? "" : "s"}` + (q || setF ? "" : " in Riftbound") + ` · prices from ${DATA.prices.slice(0, 10)} · ${rateLine()}`;
 }
 function more() {
   const next = results.slice(shown, shown + 48); shown += next.length;
   $("#grid").insertAdjacentHTML("beforeend", next.map(c => `<div class="card" data-id="${c.id}">${faceHTML(c)}
-    <div class="nm">${esc(c.n)}${c.v ? `<br><span class="meta">${esc(c.v)}</span>` : ""}</div><div class="meta">${esc(setLine(c))}</div>
+    <div class="nm" title="${esc(c.n)}">${esc(c.n)}</div>${c.v ? `<div class="meta" title="${esc(c.v)}">${esc(c.v)}</div>` : ""}<div class="meta" title="${esc(setLine(c))}">${esc(setLine(c))}</div>
     <div class="vers">${versionsOf(c).map(v => { const p = cadOf(c, v); return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}"><span class="mv">${VER[v]}<b>${p == null ? "No price" : money(p)}</b></span></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
   $("#more").hidden = shown >= results.length;
 }

@@ -34,7 +34,8 @@ const card = id => BYID[id];
 const versionsOf = c => ["N", "F"].filter(v => v in c.usd);
 // Market price in CAD: TCGplayer market price (USD) × Bank of Canada USD/CAD, rounded to the cent. null = no recent sales.
 function cadOf(c, ver) { const u = c && c.usd[ver]; return u == null ? null : Math.round(u * DATA.rate.usdcad * 100) / 100; }
-function priceMath(c, ver) { const u = c.usd[ver]; return u == null ? "No recent sales, so no market price" : `US$${u.toFixed(2)} × ${DATA.rate.usdcad} = ${money(cadOf(c, ver))}`; }
+const rateLine = () => `US$1 = C$${DATA.rate.usdcad.toFixed(4)} (Bank of Canada, ${DATA.rate.date})`;
+function priceMath(c, ver) { return c.usd[ver] == null ? "No recent sales, so no market price" : `${money(cadOf(c, ver))} CAD: TCGplayer market price at the Bank of Canada rate`; }
 const imgOf = (c, w = 300) => c && c.img ? `https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/${c.img}.png?accountingTag=RB&fm=webp&q=80&w=${w}` : null;
 const label = c => c.n + (c.v ? ` (${c.v})` : "");
 const setLine = c => `${DATA.sets[c.s] || c.s} · ${c.no} · ${c.r}`;
@@ -45,9 +46,11 @@ function search(q, set = "") {
   let list = DATA.cards.filter(c => (!set || c.s === set) && words.every(w => c._s.includes(w)));
   return list.sort((a, b) => (a.v ? 1 : 0) - (b.v ? 1 : 0) || a.n.localeCompare(b.n) || a.no.localeCompare(b.no));
 }
+// Battlefields are printed landscape; Riot's file name ends in its size, e.g. "-1039x744".
+const isLand = c => { const m = c && c.img && c.img.match(/-(\d+)x(\d+)$/); return !!m && +m[1] > +m[2]; };
 function faceHTML(c, w = 300) {
   const u = imgOf(c, w);
-  return `<div class="face">${u ? `<img loading="lazy" src="${u}" alt="${esc(label(c))}">` : `<span class="noimg">${esc(label(c))}</span>`}</div>`;
+  return `<div class="face${isLand(c) ? " land" : ""}">${u ? `<img loading="lazy" src="${u}" alt="${esc(label(c))}">` : `<span class="noimg">${esc(label(c))}</span>`}</div>`;
 }
 
 /* ---------- Deck lists and deck codes ---------- */
@@ -279,6 +282,40 @@ function pour(b, hold = 2600) {
     q.animate([{ transform: "translateY(-22%)" }, { transform: "translateY(64%)" }], { duration: CALM ? 300 : 1300, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" })
       .finished.then(() => q.parentNode && q.parentNode.removeChild(q), () => {});
   }, hold);
+}
+
+/* ---------- Price movers ticker (GSAP) ---------- */
+const loadGsap = () => window.gsap ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"; s.onload = ok; s.onerror = no; document.head.append(s); });
+// Biggest day-over-day moves in TCGplayer market price, scrolling under the header. Tapping one searches for that card.
+function ticker(onPick) {
+  const m = DATA && DATA.movers; if (!m) return;
+  const list = m.up.map(x => ({ ...x, d: 1 })).concat(m.down.map(x => ({ ...x, d: -1 }))).filter(x => card(x.id));
+  if (!list.length) return;
+  const day = s => new Date(s + "T12:00").toLocaleDateString("en-CA", { month: "short", day: "numeric" });
+  const item = x => { const c = card(x.id), now = cadOf(c, x.ver);
+    return `<button type="button" class="tk-i ${x.d > 0 ? "up" : "dn"}" data-id="${c.id}" title="${esc(label(c))} · ${money(x.from * DATA.rate.usdcad)} → ${money(x.to * DATA.rate.usdcad)} CAD">
+      <span class="tk-a" aria-hidden="true">${x.d > 0 ? "▲" : "▼"}</span>${esc(c.n.split(",")[0])}${x.ver === "F" ? " <small>foil</small>" : ""} <small>${esc(c.s)} ${esc(c.no.split("/")[0])}</small>
+      <b>${now == null ? "" : money(now)}</b><span class="tk-p" data-p="${x.pct}">${x.pct > 0 ? "+" : ""}${x.pct.toFixed(1)}%</span></button>`; };
+  const row = list.map(item).join("");
+  document.querySelector("header.top").insertAdjacentHTML("afterend", `<div class="ticker" role="region" aria-label="Biggest price moves">
+    <div class="tk-l">Price moves<small>${day(m.from)} → ${day(m.to)} · TCGplayer</small></div>
+    <div class="tk-win"><div class="tk-track"><div class="tk-set">${row}</div><div class="tk-set" aria-hidden="true">${row}</div></div></div></div>`);
+  const bar = $(".ticker");
+  bar.onclick = e => { const b = e.target.closest(".tk-i"); if (b && onPick) onPick(card(+b.dataset.id)); };
+  if (CALM) { bar.classList.add("still"); return; } // reduced motion: no scrolling, swipe or scroll it by hand
+  loadGsap().then(() => {
+    const track = $(".tk-track", bar), w = $(".tk-set", bar).offsetWidth;
+    // Endless scroll: two copies side by side, slide one copy's width, repeat. ~45px a second.
+    const roll = gsap.to(track, { x: -w, duration: w / 45, ease: "none", repeat: -1 });
+    // Entrance: items rise in, percentages count up from zero.
+    gsap.from($$(".tk-set:first-child .tk-i", bar), { autoAlpha: 0, y: 10, duration: .5, ease: "power3.out", stagger: .05 });
+    $$(".tk-p", bar).forEach(el => { const end = +el.dataset.p, o = { v: 0 };
+      gsap.to(o, { v: end, duration: 1.2, ease: "power2.out", delay: .2, onUpdate: () => el.textContent = `${end > 0 ? "+" : ""}${o.v.toFixed(1)}%` }); });
+    // Hover or focus eases the scroll to a stop so a mover can be read and clicked; it picks back up after.
+    const ease = to => gsap.to(roll, { timeScale: to, duration: .5, ease: "power2.out", overwrite: true });
+    bar.addEventListener("pointerenter", () => ease(0)); bar.addEventListener("pointerleave", () => ease(1));
+    bar.addEventListener("focusin", () => ease(0)); bar.addEventListener("focusout", () => ease(1));
+  }).catch(() => bar.classList.add("still"));
 }
 
 /* ---------- Shared header and footer ---------- */

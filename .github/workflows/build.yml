@@ -23,6 +23,7 @@ jobs:
           node-version: "22"
       - run: node test.js
       - run: node build.js
+      - run: node singles-data.js --test
       - run: node singles-data.js
       - name: Commit changes
         run: |

@@ -79,11 +79,12 @@ Promise.all([loadCards(), API.vendors()]).then(([, vs]) => {
   d.vendors = vs; vendor = vs.find(v => v.buying) || vs[0];
   if (!vendor) { $("#vendors").innerHTML = '<p class="empty">No vendors are buying right now.</p>'; return; }
   vendorsHTML(); run(); draw(); wants();
+  ticker(c => { $("#q").value = c.n; run(); $("#q").scrollIntoView({ behavior: CALM ? "auto" : "smooth", block: "center" }); });
   $("#event").innerHTML = nextEvents().map(e => `<option value="${e.iso}">${fmtDate(e.date)}, ${e.time}</option>`).join("");
 });
-function run() { results = search($("#q").value.trim()); shown = 0; $("#grid").innerHTML = ""; more(); $("#count").textContent = `${results.length} cards`; }
+function run() { results = search($("#q").value.trim()); shown = 0; $("#grid").innerHTML = ""; more(); $("#count").textContent = `${results.length} cards · ${rateLine()}`; }
 function tile(c) {
-  return `<div class="card" data-id="${c.id}">${faceHTML(c)}<div class="nm">${esc(c.n)}${c.v ? `<br><span class="meta">${esc(c.v)}</span>` : ""}</div><div class="meta">${esc(setLine(c))}</div>
+  return `<div class="card" data-id="${c.id}">${faceHTML(c)}<div class="nm" title="${esc(c.n)}">${esc(c.n)}</div>${c.v ? `<div class="meta" title="${esc(c.v)}">${esc(c.v)}</div>` : ""}<div class="meta" title="${esc(setLine(c))}">${esc(setLine(c))}</div>
     <div class="vers">${versionsOf(c).map(v => { const o = offers(vendor, [{ c, ver: v, qty: 1 }])[0];
       return `<button type="button" data-v="${v}" title="${esc(o.why)}"><span class="mv">${VER[v]}<b>${o.each == null ? "—" : money(o.each)}</b></span></button>`; }).join("")}</div></div>`;
 }
