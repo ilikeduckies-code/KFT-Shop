@@ -92,7 +92,8 @@ function redrawGrid() { $("#grid").innerHTML = results.slice(0, shown).map(tile)
 $("#more").onclick = more;
 let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(run, 120); };
 function addLine(c, ver, qty) { const l = lines.find(x => x.c === c && x.ver === ver); l ? l.qty += qty : lines.push({ c, ver, qty }); draw(); }
-$("#grid").onclick = e => { const b = e.target.closest(".vers button"); if (!b) return; addLine(card(+b.closest(".card").dataset.id), b.dataset.v, 1); };
+$("#grid").onclick = e => { const b = e.target.closest(".vers button"); if (!b) return; addLine(card(+b.closest(".card").dataset.id), b.dataset.v, 1); pour(b); };
+magnetic($("#grid"), ".vers button");
 $("#addBulk").onclick = () => { const n = Math.floor(+$("#bulkN").value); if (n > 0) { const l = lines.find(x => x.c === "bulk"); l ? l.qty = n : lines.push({ c: "bulk", ver: "N", qty: n }); $("#bulkN").value = ""; draw(); } };
 $("#addDeck").onclick = () => {
   let res; try { res = parseDeck($("#deck").value, { skipRunes: false, side: true }); } catch (e) { $("#deckMsg").textContent = "We couldn't read that. Paste one card per line instead."; return; }

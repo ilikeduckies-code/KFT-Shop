@@ -4,7 +4,7 @@
 body{font:16px/1.6 Lato,system-ui,sans-serif;color:var(--night);background:#fff}
 h1,h2,h3,.btn,.eye,.nav a,.tab{font-family:Oswald,"Arial Narrow",sans-serif;text-transform:uppercase}
 a{color:var(--g)}
-.wrap{max-width:1200px;margin:0 auto;padding:0 28px}
+.wrap{margin:0 auto;padding:0 clamp(20px,3vw,56px)} /* full width: more room for the card grid */
 .eye{font-size:14px;font-weight:500;letter-spacing:.14em;color:var(--g)}
 .dark .eye{color:#9cc3a0}
 h1{font-size:clamp(40px,5.6vw,72px);line-height:.98;letter-spacing:-.005em;color:var(--g3);margin:12px 0 18px}
@@ -53,15 +53,26 @@ label{display:block;font:500 13px Oswald,sans-serif;letter-spacing:.1em;text-tra
 .card .nm{font-weight:700;font-size:14px;line-height:1.25}
 .card .meta{font-size:12px;color:var(--mute)}
 .card .vers{display:flex;gap:4px;flex-wrap:wrap}
-.card .vers button{flex:1;min-width:64px;border:1px solid var(--g3);background:#fff;color:var(--g3);padding:6px 6px;font:12px Lato,sans-serif;cursor:pointer;text-align:left;transition:transform .16s var(--ease),background .2s}
+.card .vers button{position:relative;overflow:hidden;isolation:isolate;flex:1;min-width:64px;border:1px solid var(--g3);background:#fff;color:var(--g3);padding:6px 6px;font:12px Lato,sans-serif;cursor:pointer;text-align:left;transition:transform .16s var(--ease),background .2s,color .35s ease}
 .card .vers button b{display:block;font:500 15px Oswald,sans-serif}
 .card .vers button:active{transform:scale(.97)}
-.card .vers button.added{background:var(--g3);color:#fff}
+/* In the request: a thicker edge and a count, so the green can drain away. */
+.card .vers button.added{box-shadow:inset 0 0 0 1px var(--g3)}
+.card .vers button.added::after{content:"\00D7" attr(data-n);position:absolute;top:3px;right:4px;font:600 10px Lato,sans-serif;color:var(--g)}
+.card .vers button.full{color:#fff}.card .vers button.full::after{color:#fff}
+/* Liquid glass: a tinted, blurred fill with a moving surface and a highlight, poured in on tap and drained after a few seconds. */
+.liq{position:absolute;inset:0;z-index:-1;pointer-events:none;transform:translateY(102%);
+  background:linear-gradient(180deg,rgba(67,119,73,.72),rgba(27,69,38,.94));backdrop-filter:blur(6px) saturate(1.6);-webkit-backdrop-filter:blur(6px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -10px 18px rgba(10,30,15,.35)}
+.liq::before{content:"";position:absolute;left:-60%;width:220%;aspect-ratio:1;top:6px;translate:0 -100%;
+  border-radius:43%;background:rgba(67,119,73,.72);animation:liqwave 2.4s linear infinite}
+.liq::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.38) 0 18%,transparent 34% 70%,rgba(255,255,255,.14) 84%);mix-blend-mode:screen}
+@keyframes liqwave{to{rotate:360deg}}
 .card .vers button:disabled{opacity:.5;cursor:default}
 @media (hover:hover){.card .vers button:not(:disabled):hover{background:var(--cream)}.card .vers button.added:hover{background:var(--g2)}}
 
 /* side panel / lists */
-.split{display:grid;grid-template-columns:1.5fr 1fr;gap:32px;align-items:start}
+.split{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,26vw,440px);gap:clamp(24px,2.5vw,44px);align-items:start}
 .panel{border:2px solid var(--g3);background:#fff;padding:22px;position:sticky;top:84px}
 .line{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .line img,.line .ph{width:40px;aspect-ratio:744/1039;border-radius:3px;object-fit:cover;background:#e9e6dc}
@@ -92,6 +103,7 @@ footer .cols{display:grid;grid-template-columns:2fr 1fr 1fr;gap:30px}
 footer a{color:#fff}
 footer h3{color:#fff;font-size:16px;margin-bottom:8px}
 
+.mag{will-change:translate;transition:translate .5s var(--ease)}.mag.pull{transition:translate .12s linear}
 .rv{opacity:0;transform:translateY(14px);transition:opacity .6s var(--ease),transform .6s var(--ease)}.rv.in{opacity:1;transform:none}
 html,body{overflow-x:clip} /* shortcut: hides a 1px overflow from the rotated hero cards on phones */
 @media (max-width:700px){table{display:block;overflow-x:auto;white-space:nowrap}}

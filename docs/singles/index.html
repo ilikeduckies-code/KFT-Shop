@@ -142,7 +142,7 @@ function run() {
   results = search(q, setF);
   const top = c => Math.max(...versionsOf(c).map(v => cadOf(c, v) || 0), 0);
   if (sort === "high") results.sort((a, b) => top(b) - top(a)); else if (sort === "low") results.sort((a, b) => top(a) - top(b));
-  shown = 0; $("#grid").innerHTML = ""; more();
+  shown = 0; $("#grid").innerHTML = ""; more(); draw();
   $("#count").textContent = `${results.length} card${results.length === 1 ? "" : "s"}` + (q || setF ? "" : " in Riftbound") + ` · prices from ${DATA.prices.slice(0, 10)}`;
 }
 function more() {
@@ -152,13 +152,14 @@ function more() {
     <div class="vers">${versionsOf(c).map(v => { const p = cadOf(c, v); return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}">${VER[v]}<b>${p == null ? "No price" : money(p)}</b></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
   $("#more").hidden = shown >= results.length;
 }
-$("#more").onclick = more;
+$("#more").onclick = () => { more(); draw(); };
+magnetic($("#grid"), ".vers button");
 let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(run, 120); };
 $("#sort").onchange = run;
 $("#grid").onclick = e => {
   const b = e.target.closest(".vers button"); if (!b) return;
   const id = +b.closest(".card").dataset.id, ver = b.dataset.v, l = req.find(r => r.id === id && r.ver === ver);
-  l ? l.qty++ : req.push({ id, ver, qty: 1 }); b.classList.add("added"); keepCart(); draw();
+  l ? l.qty++ : req.push({ id, ver, qty: 1 }); pour(b); keepCart(); draw();
 };
 function draw() {
   if (!DATA) return;
@@ -168,6 +169,7 @@ function draw() {
       <span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One fewer">−</button>${r.qty}<button type="button" data-i="${i}" data-d="1" aria-label="One more">+</button></span></div>
       <span class="r">${p == null ? "No price" : money(p * r.qty)}</span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card.</p>';
   $("#total").textContent = money(tot);
+  $$("#grid .vers button").forEach(b => { const l = req.find(r => r.id === +b.closest(".card").dataset.id && r.ver === b.dataset.v); b.classList.toggle("added", !!l); if (l) b.dataset.n = l.qty; });
   $("#big").hidden = tot < 100;
   const n = req.reduce((a, r) => a + r.qty, 0); $("#mbar").hidden = !n; $("#mbarN").textContent = `${n} card${n === 1 ? "" : "s"} · ${money(tot)}`;
 }

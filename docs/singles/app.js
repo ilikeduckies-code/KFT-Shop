@@ -245,6 +245,40 @@ const API = LIVE ? SUPA : DEMO;
 // Plain-language message for a failed call.
 const oops = e => (console.error(e), "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
 
+/* ---------- Add buttons: magnetic pull and a liquid glass fill ---------- */
+const FINE = matchMedia("(hover:hover) and (pointer:fine)").matches, CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Buttons inside `root` matching `sel` lean toward the pointer while it's over them.
+function magnetic(root, sel) {
+  if (!FINE || CALM || !root) return;
+  let on = null;
+  const release = () => { if (on) { on.classList.remove("pull"); on.style.translate = ""; on = null; } };
+  root.addEventListener("pointermove", e => {
+    const b = e.target.closest(sel);
+    if (b !== on) release();
+    if (!b || b.disabled) return;
+    on = b; b.classList.add("mag", "pull");
+    const r = b.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const cap = (v, m) => Math.max(-m, Math.min(m, v)).toFixed(1);
+    b.style.translate = `${cap(dx * .28, 8)}px ${cap(dy * .38, 6)}px`; // a gentle lean, never more than 8px
+  });
+  root.addEventListener("pointerleave", release);
+}
+// Pour the glass fill into a button, hold, then drain. Tapping again tops it up.
+function pour(b, hold = 2600) {
+  let q = b.querySelector(".liq"); if (!q) { q = document.createElement("span"); q.className = "liq"; b.prepend(q); }
+  clearTimeout(b._drain); clearTimeout(b._light); b.classList.add("full");
+  const from = getComputedStyle(q).transform;
+  q.getAnimations().forEach(a => a.cancel());
+  q.animate([{ transform: from === "none" ? "translateY(102%)" : from }, { transform: "translateY(-4%)", offset: .7 }, { transform: "none" }],
+    { duration: CALM ? 1 : 420, easing: "cubic-bezier(.23,1,.32,1)", fill: "forwards" });
+  b._drain = setTimeout(() => {
+    b._light = setTimeout(() => b.classList.remove("full"), CALM ? 0 : 550); // text turns dark once the level is below it
+    q.getAnimations().forEach(a => a.cancel());
+    q.animate([{ transform: "none" }, { transform: "translateY(102%)" }], { duration: CALM ? 300 : 1300, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" })
+      .finished.then(() => q.parentNode && q.parentNode.removeChild(q), () => {});
+  }, hold);
+}
+
 /* ---------- Shared header and footer ---------- */
 function chrome(active) {
   const links = [["index.html", "Request cards"], ["sell.html", "Sell cards"], ["pricing.html", "How prices work"], ["vendor.html", "Vendors"]];
