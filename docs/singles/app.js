@@ -266,6 +266,10 @@ const SUPA = (() => {
   };
 })();
 const API = LIVE ? SUPA : DEMO;
+const MINE = "kftSingles.mine";
+const myCodes = () => { try { return JSON.parse(localStorage.getItem(MINE)) || []; } catch (e) { return []; } };
+const rememberCode = c => { try { localStorage.setItem(MINE, JSON.stringify([c, ...myCodes().filter(x => x !== c)].slice(0, 20))); } catch (e) {} };
+{ const place = API.placeOrder; API.placeOrder = async (k, o) => { const c = await place(k, o); rememberCode(c); return c; }; }
 // Plain-language message for a failed call.
 const oops = e => (console.error(e), "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
 
@@ -346,7 +350,7 @@ function ticker(onPick) {
 
 /* ---------- Shared header and footer ---------- */
 function chrome(active) {
-  const links = [["index.html", "Request cards"], ["sell.html", "Sell cards"], ["pricing.html", "How prices work"], ["vendor.html", "Vendors"]];
+  const links = [["index.html", "Request cards"], ["sell.html", "Sell cards"], ["pricing.html", "How prices work"], ["vendor.html", "Vendors"], ["status.html", "My requests"]];
   document.body.insertAdjacentHTML("afterbegin", `<header class="top"><div class="wrap"><a class="logo" href="index.html">KFT <span>Singles</span></a>
     <nav class="nav">${links.map(([h, t]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
     <a class="btn small" href="index.html#find">Find cards</a></div></header>${LIVE ? "" : '<div class="warn" style="margin:0;text-align:center">Preview: nothing here is sent anywhere yet. It saves only in this browser.</div>'}`);

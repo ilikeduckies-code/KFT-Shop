@@ -9,14 +9,20 @@
 <main class="wrap st" id="app"></main>
 <script src="config.js"></script><script src="app.js"></script>
 <script>
-chrome("");
+chrome("status.html");
 const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
 async function show() {
   let it = null;
   try { it = code ? await API.getOrder(code) : null; } catch (e) { $("#app").innerHTML = `<p class="warn">${esc(oops(e))}</p>`; return; }
   const r = it && it.kind === "request";
-  if (!it) { $("#app").innerHTML = `<div class="eye">Look up</div><h1>Find your request</h1><form id="f"><label for="c">Your code</label><input id="c" placeholder="RB-XXXX or SL-XXXX" value="${esc(code)}"><button class="btn" style="margin-top:12px">Open</button></form>${code ? '<p class="warn">No request with that code. Check for typos.</p>' : ""}`;
-    $("#f").onsubmit = e => { e.preventDefault(); location.search = "?code=" + encodeURIComponent($("#c").value.trim()); }; return; }
+  if (!it) { $("#app").innerHTML = `<div class="eye">My requests</div><h1>Find your request</h1>
+    <form id="f"><label for="c">Enter your code</label><div class="findrow"><input id="c" placeholder="RB-XXXX or SL-XXXX" autocapitalize="characters" value="${esc(code)}"><button class="btn">Open</button></div></form>
+    ${code ? '<p class="warn">No request with that code. Check for typos.</p>' : ""}
+    <p class="note">You got the code when you sent your request or offer. It starts with RB (buying) or SL (selling).</p>
+    <div id="mine"></div>`;
+    $("#f").onsubmit = e => { e.preventDefault(); location.search = "?code=" + encodeURIComponent($("#c").value.trim().toUpperCase()); };
+    deviceList(); return; }
+  rememberCode(it.code);
   const ev = nextEvents(8).find(e => e.iso === it.event);
   const state = { open: r ? "Waiting for pickup" : "Waiting for game night", done: "Completed", noshow: "Closed: didn't meet", cancelled: "Cancelled" }[it.status];
   const open = it.status === "open", vn = esc(it.vendor || "The vendor");
@@ -43,6 +49,17 @@ async function show() {
   const c2 = $("#cancel2"); if (c2) c2.onclick = () => $("#cancel").click();
   $$(".rm").forEach(b => b.onclick = () => { if (confirm("Remove this card from your request?")) API.dropLine(it.code, +b.dataset.n).then(show, e => alert(oops(e))); });
   const fg = $("#forget"); if (fg) fg.onclick = () => API.forgetEmail(it.code).then(show, e => alert(oops(e)));
+}
+// Requests sent or opened on this device, newest first.
+async function deviceList() {
+  const codes = myCodes(); if (!codes.length) return;
+  const its = (await Promise.all(codes.map(c => API.getOrder(c).catch(() => null)))).filter(Boolean);
+  if (!its.length) return;
+  const word = { open: "Open", done: "Completed", noshow: "Closed", cancelled: "Cancelled" };
+  $("#mine").innerHTML = `<h2 style="margin-top:34px">On this device</h2><p class="note">Saved in this browser only. On another phone or computer, use your code.</p>
+    ${its.map(o => { const ls = (o.lines || []).filter(l => !l.dropped), n = ls.reduce((s, l) => s + haveOf(l), 0), q = ls.reduce((s, l) => s + l.qty, 0);
+      const tag = o.status === "open" && o.confirm === "asked" ? '<span class="pill wait">Needs your reply</span>' : o.status === "open" && o.confirm === "yes" ? '<span class="pill ok">Confirmed</span>' : `<span class="mute">${word[o.status] || o.status}</span>`;
+      return `<a class="mine" href="status.html?code=${o.code}"><b>${o.code}</b><span>${o.kind === "request" ? "Buying" : "Selling"} · ${esc(o.vendor || "")} · ${n < q ? n + " of " + q : n} card${q === 1 ? "" : "s"} · ${o.status === "open" ? "Pickup " + o.event : ""}</span>${tag}</a>`; }).join("")}`;
 }
 loadCards().then(show);
 </script></body></html>
