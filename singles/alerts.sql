@@ -7,14 +7,19 @@
 
 create extension if not exists pg_net with schema extensions;
 
--- notify: one choice → a set of choices.
-alter table vendors drop constraint if exists vendors_notify_check;
-alter table vendors alter column notify drop default;
-alter table vendors alter column notify type text[] using array[notify];
-alter table vendors alter column notify set default '{discord}';
-alter table vendors add constraint vendors_notify_check check (notify <@ array['discord','email']::text[]);
--- One hidden destination per channel (was a single notify_to).
-alter table vendors rename column notify_to to notify_discord;
+-- notify: one choice → a set of choices; notify_to → one hidden destination per channel. Safe to run again.
+do $$ begin
+  if (select data_type from information_schema.columns where table_name = 'vendors' and column_name = 'notify') = 'text' then
+    alter table vendors drop constraint if exists vendors_notify_check;
+    alter table vendors alter column notify drop default;
+    alter table vendors alter column notify type text[] using array[notify];
+    alter table vendors alter column notify set default '{discord}';
+    alter table vendors add constraint vendors_notify_check check (notify <@ array['discord','email']::text[]);
+  end if;
+  if exists (select 1 from information_schema.columns where table_name = 'vendors' and column_name = 'notify_to') then
+    alter table vendors rename column notify_to to notify_discord;
+  end if;
+end $$;
 alter table vendors add column if not exists notify_email text;
 revoke select (notify_discord, notify_email) on vendors from anon, authenticated;
 grant select (notify) on vendors to authenticated; grant update (notify) on vendors to authenticated;
@@ -38,7 +43,7 @@ begin
   select decrypted_secret into key from vault.decrypted_secrets where name = 'resend_api_key';
   if 'email' = any(v.notify) and v.notify_email is not null and key is not null then
     perform net.http_post('https://api.resend.com/emails',
-      jsonb_build_object('from', 'KFT Singles <singles@kungfuteacalgary.ca>', 'reply_to', 'kftchshop@gmail.com',
+      jsonb_build_object('from', 'KFT Singles <singles@kungfuteacalgary.ca>', 'reply_to', 'kftcgshop@gmail.com',
         'to', jsonb_build_array(v.notify_email), 'subject', head, 'text', body),
       headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || key));
   end if;
