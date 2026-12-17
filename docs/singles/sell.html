@@ -51,7 +51,7 @@
       <table class="cmp" id="cmp" hidden><thead><tr><th>Vendor</th><th class="num">Would pay</th></tr></thead><tbody></tbody></table>
       <form id="send">
         <label for="event">Bring them to</label><select id="event"></select>
-        <div class="row2"><div><label for="nick">Nickname</label><input id="nick" required maxlength="30"></div><div><label for="email">Email (optional)</label><input id="email" type="email"></div></div>
+        <div class="row2"><div><label for="nick">Nickname</label><input id="nick" required maxlength="30"></div><div hidden><label for="email">Email (optional)</label><input id="email" type="email"></div></div><!-- email hidden until request emails are set up -->
         <p class="note keepnote">After you send, you get a code like SL-7K2M9Q. <b>Save it</b> (screenshot or bookmark): it's how you check your offer. Find it later under My requests.</p>
         <button class="btn" style="width:100%;margin-top:14px">Send to vendor</button><p class="note" id="sendMsg" role="status"></p>
       </form>
