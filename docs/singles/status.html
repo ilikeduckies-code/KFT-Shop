@@ -19,17 +19,29 @@ async function show() {
     $("#f").onsubmit = e => { e.preventDefault(); location.search = "?code=" + encodeURIComponent($("#c").value.trim()); }; return; }
   const ev = nextEvents(8).find(e => e.iso === it.event);
   const state = { open: r ? "Waiting for pickup" : "Waiting for game night", done: "Completed", noshow: "Closed: didn't meet", cancelled: "Cancelled" }[it.status];
-  let tot = 0;
-  const rows = it.lines.map(l => { const c = l.id === "bulk" ? null : card(l.id);
-    const now = r ? cadOf(c, l.ver) : l.est; if (l.bring !== false) tot += (now || 0) * l.qty;
-    return `<div class="line">${c && c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div class="${l.bring === false ? "no" : ""}"><b>${esc(c ? label(c) : "Bulk cards")}</b><small>${c ? VER[l.ver] + " · " + c.s + " " + c.no : "Each under $1"} · ${l.qty}×</small>${l.bring === false ? '<small>The vendor can\'t bring this one</small>' : ""}${r && l.est != null && now != null && now !== l.est ? `<small>Was ${money(l.est)} when you sent it</small>` : ""}</div><span class="r">${now == null ? "—" : money(now * l.qty)}</span></div>`; }).join("");
+  const open = it.status === "open", vn = esc(it.vendor || "The vendor");
+  let tot = 0, was = 0, got = 0, asked = 0;
+  const rows = it.lines.map(l => { const c = l.id === "bulk" ? null : card(l.id), h = haveOf(l);
+    const now = r ? cadOf(c, l.ver) : l.est; tot += (now || 0) * h;
+    if (!l.dropped) { was += (now || 0) * l.qty; got += h; asked += l.qty; }
+    const why = l.dropped ? "You removed this" : h === 0 ? `${vn} doesn't have this one` : h < l.qty ? `${vn} has ${h} of ${l.qty}` : "";
+    return `<div class="line">${c && c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div class="${l.dropped || h === 0 ? "no" : ""}"><b>${esc(c ? label(c) : "Bulk cards")}</b><small>${c ? VER[l.ver] + " · " + c.s + " " + c.no : "Each under $1"} · ${l.qty}×</small>${why ? `<small><b>${why}</b></small>` : ""}${r && l.est != null && now != null && now !== l.est ? `<small>Was ${money(l.est)} when you sent it</small>` : ""}</div><span class="r">${now == null ? "—" : money(now * h)}</span>${r && open && !l.dropped && it.lines.filter(x => !x.dropped).length > 1 ? `<button class="rm" data-n="${l.n}">Remove</button>` : ""}</div>`; }).join("");
+  // The vendor is short and asked: confirm, trim or cancel. No reply by pickup counts as yes.
+  const ask = r && open && it.confirm === "asked" ? `<div class="ask"><h2>Still picking up?</h2>
+      <p>${vn} has <b>${got} of your ${asked} card${asked === 1 ? "" : "s"}</b>. New estimate <b>${money(tot)}</b> (was ${money(was)}).</p>
+      <p class="note">Remove any card you don't want anymore, then confirm. If you don't reply, ${vn} brings what they have.</p>
+      <div class="btns"><button class="btn" id="yes">Yes, I'll pick up</button><button class="btn ghost" id="cancel2">Cancel request</button></div></div>`
+    : r && open && it.confirm === "yes" ? `<div class="confirmed"><b>You confirmed pickup.</b> ${vn} is bringing ${got} card${got === 1 ? "" : "s"}. See you at game night.</div>` : "";
   $("#app").innerHTML = `<div class="eye">${r ? "Card request" : "Selling to a vendor"} · ${esc(it.vendor || "")}</div><h1>${esc(it.code)}</h1>
     <p class="lead">${state}. ${it.status === "open" ? `Pickup ${ev ? fmtDate(ev.date) + ", " + ev.time : it.event} at Kung Fu Tea Huntington.` : ""}</p>
-    <div style="margin-top:24px">${rows}</div>
+    ${ask}<div style="margin-top:24px">${rows}</div>
     <div class="total"><span>${r ? "Estimate today" : "Their offer"}</span><span>${money(tot)}</span></div>
     <p class="note">${r ? "Updated daily from the market until pickup. The vendor sets the final price at the table." : "Worked out from the vendor's rules when you sent it. They confirm the amount after checking condition."} <a href="pricing.html">How prices work</a></p>
-    ${it.status === "open" ? `<div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap"><button class="btn ghost" id="cancel">Cancel</button>${it.hasEmail ? '<button class="btn ghost" id="forget">Delete my email now</button>' : ""}</div>` : ""}`;
+    ${it.status === "open" ? `<div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap"><button class="btn ghost" id="cancel">Cancel</button>${it.hasEmail ? '<button class="btn ghost" id="forget">Delete my email now</button>' : ""}</div>${keepCodeHTML(it.code, it.kind)}` : ""}${discordHTML()}`;
   const cx = $("#cancel"); if (cx) cx.onclick = () => { if (!confirm("Cancel this? The vendor won't bring anything.")) return; API.cancel(it.code).then(show, e => alert(oops(e))); };
+  const y = $("#yes"); if (y) y.onclick = () => API.confirmPickup(it.code).then(show, e => alert(oops(e)));
+  const c2 = $("#cancel2"); if (c2) c2.onclick = () => $("#cancel").click();
+  $$(".rm").forEach(b => b.onclick = () => { if (confirm("Remove this card from your request?")) API.dropLine(it.code, +b.dataset.n).then(show, e => alert(oops(e))); });
   const fg = $("#forget"); if (fg) fg.onclick = () => API.forgetEmail(it.code).then(show, e => alert(oops(e)));
 }
 loadCards().then(show);

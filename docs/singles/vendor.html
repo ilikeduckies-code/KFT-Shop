@@ -81,26 +81,33 @@ const nameOf = id => id === "bulk" ? "Bulk cards (under $1 each)" : (card(id) ? 
 
 /* ---- Requests: what to bring, then mark each one done ---- */
 // Today's market estimate for the cards the vendor is bringing.
-const brought = r => r.lines.reduce((n, l) => n + (l.bring === false ? 0 : (cadOf(card(l.id), l.ver) || 0) * l.qty), 0);
+const brought = r => r.lines.reduce((n, l) => n + (cadOf(card(l.id), l.ver) || 0) * haveOf(l), 0);
+// Where the player's confirmation stands.
+const shortOf = r => r.lines.reduce((n, l) => n + (l.dropped ? 0 : l.qty - haveOf(l)), 0);
+const askState = r => r.confirm === "yes" ? `<span class="pill ok">Player confirmed pickup</span>`
+  : r.confirm === "asked" ? `<span class="pill wait">Waiting on player since ${new Date(r.askedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric" })}. No reply by pickup counts as yes</span>` : "";
 function requests() {
   const mine = d.requests.filter(r => r.vendorId === me.id && r.status === "open").sort((a, b) => a.event.localeCompare(b.event));
   const events = [...new Set(mine.map(r => r.event))];
-  const pull = {}; mine.forEach(r => r.lines.forEach(l => { if (l.bring === false) return; const k = l.id + l.ver; (pull[k] = pull[k] || { id: l.id, ver: l.ver, qty: 0 }).qty += l.qty; }));
+  const pull = {}; mine.forEach(r => r.lines.forEach(l => { const h = haveOf(l); if (!h) return; const k = l.id + l.ver; (pull[k] = pull[k] || { id: l.id, ver: l.ver, qty: 0 }).qty += h; }));
   const pullRows = Object.values(pull).sort((a, b) => (card(a.id).s + card(a.id).no).localeCompare(card(b.id).s + card(b.id).no));
   $("#pane").innerHTML = (mine.length ? `<h2>Pull list</h2><p class="note">Everything you're bringing${events.length ? " for " + events.join(", ") : ""}, sorted by set and number.</p>
     <table class="pull"><thead><tr><th></th><th>Card</th><th>Version</th><th>Set · No.</th><th class="num">Qty</th><th class="num">Market each</th></tr></thead><tbody>${pullRows.map(p => { const c = card(p.id); return `<tr><td>${thumb(c)}</td><td>${esc(label(c))}</td><td>${VER[p.ver]}</td><td>${c.s} ${c.no}</td><td class="num">${p.qty}</td><td class="num">${cadOf(c, p.ver) == null ? "—" : money(cadOf(c, p.ver))}</td></tr>`; }).join("")}</tbody></table>
     <h2 style="margin-top:40px">Requests</h2>` : `<p class="empty" style="padding:30px 0">No open requests. New ones land here${notifyText(me) ? " and you get " + notifyText(me) : ""}.</p>`) +
     mine.map(r => { const tot = brought(r);
       return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Pickup ${r.event}${r.otherDay ? " · asked for another day" : ""} · today ${money(tot)}</small></h3>
-      <table><tbody>${r.lines.map((l, i) => { const c = card(l.id); return `<tr><td style="width:30px"><input type="checkbox" data-i="${i}" ${l.bring === false ? "" : "checked"} aria-label="I'll bring this"></td><td>${thumb(c)}</td><td>${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">${l.qty} ×</td><td class="num">${cadOf(c, l.ver) == null ? "—" : money(cadOf(c, l.ver))}</td></tr>`; }).join("")}</tbody></table>
-      <p class="note">Untick cards you can't bring; the player sees it on their request page.</p>
+      <table><tbody>${r.lines.map((l, i) => { const c = card(l.id); return `<tr><td style="width:92px">${l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">of ${l.qty}</td><td class="num">${cadOf(c, l.ver) == null ? "—" : money(cadOf(c, l.ver))}</td></tr>`; }).join("")}</tbody></table>
+      <p class="note">Set how many you have of each card. If you're short, send the player an update: they confirm pickup, remove cards or cancel on their request page, and you get a Discord message.</p>
+      <div class="askrow">${askState(r)}${shortOf(r) > 0 ? `<button class="btn ghost small" data-ask="1">${r.confirm ? "Send update again" : "Send update to player"}</button><span class="mute">${shortOf(r)} card${shortOf(r) === 1 ? "" : "s"} short</span>` : ""}</div>
       <div class="closeout"><label>Amount paid<input type="number" class="paid" step="0.01" min="0" inputmode="decimal" value="${(r._paid ?? tot).toFixed(2)}"></label>
         <button class="btn ghost small" data-round="floor" title="Estimate rounded down to the nearest dollar">Round down</button><button class="btn ghost small" data-round="ceil" title="Estimate rounded up to the nearest dollar">Round up</button></div>
       <label class="chk"><input type="checkbox" class="miss" ${r._track === false ? "" : "checked"}> Track cards I didn't have as missed revenue</label>
       <div class="acts"><button class="btn small" data-a="done">Completed</button><button class="btn ghost small" data-a="noshow">No-show</button></div></div>`; }).join("");
   $("#pane").onclick = $("#pane").onchange = e => {
     const box = e.target.closest(".box"); if (!box) return; const r = d.requests.find(x => x.code === box.dataset.code);
-    if (e.type === "change" && e.target.dataset.i != null) { const l = r.lines[e.target.dataset.i], b = e.target.checked; act(API.markLine(r.code, l.n, b), () => { l.bring = b; delete r._paid; render(); }); }
+    if (e.type === "change" && e.target.dataset.i != null) { const l = r.lines[e.target.dataset.i], h = Math.max(0, Math.min(l.qty, Math.round(+e.target.value || 0)));
+      act(API.setHave(r.code, l.n, h), () => { l.have = h; l.bring = h > 0; delete r._paid; render(); }); }
+    if (e.type === "click" && e.target.dataset.ask) act(API.askPlayer(r.code), () => { Object.assign(r, { confirm: "asked", askedAt: new Date().toISOString() }); render(); });
     const paid = box.querySelector(".paid");
     if (e.target === paid) r._paid = +paid.value || 0;
     if (e.target.classList.contains("miss")) r._track = e.target.checked;

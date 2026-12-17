@@ -37,6 +37,18 @@ function cadOf(c, ver) { const u = c && c.usd[ver]; return u == null ? null : Ma
 const rateLine = () => `US$1 = C$${DATA.rate.usdcad.toFixed(4)} (Bank of Canada, ${DATA.rate.date})`;
 function priceMath(c, ver) { return c.usd[ver] == null ? "No recent sales, so no market price" : `${money(cadOf(c, ver))} CAD: TCGplayer market price at the Bank of Canada rate`; }
 const imgOf = (c, w = 300) => c && c.img ? `https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/${c.img}.png?accountingTag=RB&fm=webp&q=80&w=${w}` : null;
+const haveOf = l => l.dropped ? 0 : l.have ?? (l.bring === false ? 0 : l.qty);
+const DISCORD = "https://discord.gg/ZrfxZWkZ9J";
+// "Save your code" box: no accounts, so the code is the only way back to a request.
+function keepCodeHTML(code, kind) {
+  const url = location.origin + location.pathname.replace(/[^/]*$/, "") + "status.html?code=" + code;
+  return `<div class="keep"><b>Save your code: ${code}</b>
+    <p>There are no accounts, so this code is the only way back to your ${kind === "request" ? "request" : "offer"}. Screenshot it or bookmark the link.</p>
+    <p class="keeplink"><a href="status.html?code=${code}">${url.replace(/^https?:\/\//, "")}</a> <button type="button" class="btn ghost small" data-copy="${url}">Copy link</button></p>
+    ${kind === "request" ? `<p><b>Check back the day before pickup.</b> If the vendor can't bring everything, your request page shows how many they have. Confirm pickup there, or remove cards or cancel.</p>` : ""}</div>`;
+}
+const discordHTML = () => `<p class="dnote">Want to hear what's in stock and when vendors are coming? <a href="${DISCORD}" target="_blank" rel="noopener">Join the KFT Discord</a>.</p>`;
+document.addEventListener("click", e => { const b = e.target.closest("[data-copy]"); if (b) navigator.clipboard.writeText(b.dataset.copy).then(() => b.textContent = "Copied", () => {}); });
 const label = c => c.n + (c.v ? ` (${c.v})` : "");
 const setLine = c => `${DATA.sets[c.s] || c.s} · ${c.no} · ${c.r}`;
 const isRune = c => /rune/i.test(c.t);
@@ -190,6 +202,10 @@ const DEMO = (() => {
     async myOrders(vid) { return get().orders.filter(o => o.vendorId === vid).map(o => ({ ...o, email: undefined })); },
     async closeOrder(c, status, extra = {}) { const d = get(), o = byCode(d, c); Object.assign(o, extra, { status, closed: new Date().toISOString() }); put(d); },
     async markLine(c, n, bring) { const d = get(), o = byCode(d, c); o.lines.find(l => l.n === n).bring = bring; put(d); },
+    async setHave(c, n, have) { const d = get(), l = byCode(d, c).lines.find(l => l.n === n); l.have = have; l.bring = have > 0; put(d); },
+    async askPlayer(c) { const d = get(), o = byCode(d, c); Object.assign(o, { confirm: "asked", askedAt: new Date().toISOString(), repliedAt: null }); put(d); },
+    async confirmPickup(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") Object.assign(o, { confirm: "yes", repliedAt: new Date().toISOString() }); put(d); },
+    async dropLine(c, n) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.lines.find(l => l.n === n).dropped = true; put(d); },
   };
 })();
 
@@ -209,7 +225,8 @@ const SUPA = (() => {
     rules: rules.filter(r => r.vendor_id === v.id).sort((a, b) => a.position - b.position).map(r => ({ id: r.id, name: r.name, on: r.enabled, minQty: r.min_qty, pay: { type: r.pay_type, value: +r.pay_value },
       when: { minPrice: num(r.min_price), maxPrice: num(r.max_price), sets: r.sets, rarities: r.rarities, versions: r.versions } })) });
   const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, status: o.status, closed: o.closed_at, created: o.created_at,
-    lines: (o.order_lines || []).sort((a, b) => a.n - b.n).map(l => ({ n: l.n, id: l.card_id == null ? "bulk" : l.card_id, ver: l.ver, qty: l.qty, est: l.est == null ? null : +l.est, why: l.why, bring: l.bring })) });
+    confirm: o.confirm, askedAt: o.asked_at, repliedAt: o.replied_at,
+    lines: (o.order_lines || []).sort((a, b) => a.n - b.n).map(l => ({ n: l.n, id: l.card_id == null ? "bulk" : l.card_id, ver: l.ver, qty: l.qty, est: l.est == null ? null : +l.est, why: l.why, bring: l.bring, have: l.have, dropped: l.dropped })) });
   let vid = null;
   return {
     async vendors() { const c = await client();
@@ -242,6 +259,10 @@ const SUPA = (() => {
     async myOrders(id) { const c = await client(); return must(await c.from("orders").select("*, order_lines(*)").eq("vendor_id", id).order("created_at", { ascending: false }).limit(500)).map(orderOut); },
     async closeOrder(code, status, extra = {}) { must(await (await client()).from("orders").update({ status, closed_at: new Date().toISOString(), ...("paid" in extra ? { paid: extra.paid, track_missed: extra.trackMissed } : {}) }).eq("code", code)); },
     async markLine(code, n, bring) { must(await (await client()).from("order_lines").update({ bring }).eq("code", code).eq("n", n)); },
+    async setHave(code, n, have) { must(await (await client()).from("order_lines").update({ have, bring: have > 0 }).eq("code", code).eq("n", n)); },
+    async askPlayer(code) { must(await (await client()).rpc("ask_player", { p_code: code })); },
+    async confirmPickup(code) { must(await (await client()).rpc("confirm_pickup", { p_code: code })); },
+    async dropLine(code, n) { must(await (await client()).rpc("drop_line", { p_code: code, p_n: n })); },
   };
 })();
 const API = LIVE ? SUPA : DEMO;
@@ -333,7 +354,7 @@ function chrome(active) {
     <div><h3>KFT Singles</h3><p>Trading cards at Kung Fu Tea Huntington. Local vendors list and sell these singles; Kung Fu Tea introduces you and hosts the meetup. We don't sell these cards, hold them or take payment.</p>
     <p class="mute" style="color:#9aa89d;margin-top:10px">Card images and names © Riot Games. Riftbound is a trademark of Riot Games. This site isn't made or endorsed by Riot Games.</p></div>
     <div><h3>Pages</h3>${links.map(([h, t]) => `<a href="${h}">${t}</a>`).join("<br>")}<br><a href="privacy.html">Privacy</a></div>
-    <div><h3>Pickup</h3><p>${PLACE}</p><p>Questions: <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a></p></div></div></footer>`);
+    <div><h3>Pickup</h3><p>${PLACE}</p><p>Questions: <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a></p><p>Updates: <a href="${DISCORD}" target="_blank" rel="noopener">KFT Discord</a></p></div></div></footer>`);
   const io = new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); o.unobserve(e.target); } }), { threshold: .15 });
   $$(".rv").forEach((el, i) => { el.style.transitionDelay = [0, 60, 110, 150][i % 4] + "ms"; io.observe(el); });
 }
