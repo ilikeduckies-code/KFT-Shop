@@ -185,7 +185,7 @@ function drawList() {
 let stock = null;
 async function showcase() {
   $("#pane").innerHTML = `<p class="lead" style="font-size:17px">These cards show on your tab under Find cards. Leave a price blank to follow the market, or set a firm price that won't change.</p>
-    <div class="row2" style="align-items:end;max-width:900px;margin-top:16px"><div><label for="col">Collectr showcase link</label><div class="findrow"><input id="col" placeholder="https://app.getcollectr.com/showcase/profile/@yourname" value="${me.collectr ? "https://app.getcollectr.com/showcase/profile/@" + esc(me.collectr) : ""}"><button class="btn small" id="colSave">Save</button></div>
+    <div class="row2" style="align-items:start;max-width:900px;margin-top:16px"><div><label for="col">Collectr showcase link</label><div class="findrow"><input id="col" placeholder="https://app.getcollectr.com/showcase/profile/@yourname" value="${me.collectr ? "https://app.getcollectr.com/showcase/profile/@" + esc(me.collectr) : ""}"><button class="btn small" id="colSave">Save</button></div>
       <p class="note" id="colMsg">Your Riftbound cards from Collectr are added within 3 hours of saving, then refreshed every 3 hours.</p></div>
       <div><label>Add a single card</label><div class="drop"><input id="add" placeholder="Search a card to add" autocomplete="off" role="combobox" aria-expanded="false"><ul id="addList" role="listbox" hidden></ul></div><p class="note">For cards that aren't on Collectr.</p></div></div>
     <table id="sc" style="margin-top:18px"><thead><tr><th></th><th>Card</th><th>Version</th><th>From</th><th class="num">Market</th><th>Firm price</th><th></th></tr></thead><tbody><tr><td colspan="7" class="empty">Loading…</td></tr></tbody></table>`;
