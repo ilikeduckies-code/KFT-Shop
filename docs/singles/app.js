@@ -156,7 +156,7 @@ const CFG = window.SINGLES_CONFIG || {};
 const LIVE = !!(CFG.url && CFG.anonKey);
 const SEED_VENDOR = () => ({
   id: "j3", name: "J3Origins", blurb: "Riftbound singles every week. High-end binders (cards over about $5) at every game night.",
-  notify: "discord", buying: true,
+  notify: ["discord"], buying: true,
   terms: { text: "I check every card at the table. Near mint and lightly played only. Paid on the spot.", pays: "Cash or e-transfer", condition: "Near mint or lightly played" },
   buyList: { defaultPay: { type: "pct", value: 55 }, items: [] },
   rules: [
@@ -203,7 +203,7 @@ const SUPA = (() => {
   };
   const must = ({ data, error }) => { if (error) throw error; return data; };
   const num = x => x == null ? undefined : +x;
-  const toVendor = (v, items, rules) => ({ id: v.id, name: v.name, blurb: v.blurb, notify: v.notify, buying: v.buying,
+  const toVendor = (v, items, rules) => ({ id: v.id, name: v.name, blurb: v.blurb, notify: [].concat(v.notify || []), buying: v.buying,
     terms: { text: v.terms_text, pays: v.terms_pays, condition: v.terms_condition },
     buyList: { defaultPay: { type: v.default_pay_type, value: +v.default_pay_value }, items: items.filter(i => i.vendor_id === v.id).sort((a, b) => a.position - b.position).map(i => ({ cardId: i.card_id, ver: i.ver, pay: i.pay_type ? { type: i.pay_type, value: +i.pay_value } : null })) },
     rules: rules.filter(r => r.vendor_id === v.id).sort((a, b) => a.position - b.position).map(r => ({ id: r.id, name: r.name, on: r.enabled, minQty: r.min_qty, pay: { type: r.pay_type, value: +r.pay_value },

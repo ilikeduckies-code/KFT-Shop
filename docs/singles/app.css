@@ -124,6 +124,8 @@ footer h3{color:#fff;font-size:16px;margin-bottom:8px}
 @media (hover:hover){.tk-i:hover{background:rgba(245,242,234,.07)}}
 .tk-i:focus-visible{outline:2px solid var(--cream);outline-offset:-2px}
 @media (max-width:700px){.tk-l{padding:8px 12px}.tk-l small{display:none}}
+fieldset.notify{border:0;padding:0;margin:18px 0 0}fieldset.notify legend{font:500 13px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}
+label.chk{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:400 15px Lato,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
 .rv{opacity:0;transform:translateY(14px);transition:opacity .6s var(--ease),transform .6s var(--ease)}.rv.in{opacity:1;transform:none}
 html,body{overflow-x:clip} /* shortcut: hides a 1px overflow from the rotated hero cards on phones */
 @media (max-width:700px){table{display:block;overflow-x:auto;white-space:nowrap}}

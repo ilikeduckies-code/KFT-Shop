@@ -40,6 +40,7 @@ chrome("vendor.html");
 let d = { requests: [], sells: [] }, me = null, tab = "requests", sel = new Set();
 const flash = t => { const s = $("#saved"); if (s) s.textContent = t; };
 // Settings, buy list and rules save together, half a second after the last change.
+const notifyText = v => [].concat(v.notify || []).map(k => k === "email" ? "an email" : "a Discord message").join(" and ");
 const persist = () => { flash("Saving…"); clearTimeout(persist.t); persist.t = setTimeout(() => API.saveVendor(me).then(() => { flash("Saved"); setTimeout(() => flash(""), 1500); }, e => flash(oops(e))), 500); };
 // Order changes save right away; the screen only changes once the save worked.
 const act = (p, then) => { flash("Saving…"); p.then(() => { flash(""); then(); }, e => flash(oops(e))); };
@@ -86,7 +87,7 @@ function requests() {
   const pullRows = Object.values(pull).sort((a, b) => (card(a.id).s + card(a.id).no).localeCompare(card(b.id).s + card(b.id).no));
   $("#pane").innerHTML = (mine.length ? `<h2>Pull list</h2><p class="note">Everything you're bringing${events.length ? " for " + events.join(", ") : ""}, sorted by set and number.</p>
     <table class="pull"><thead><tr><th></th><th>Card</th><th>Version</th><th>Set · No.</th><th class="num">Qty</th><th class="num">Market each</th></tr></thead><tbody>${pullRows.map(p => { const c = card(p.id); return `<tr><td>${thumb(c)}</td><td>${esc(label(c))}</td><td>${VER[p.ver]}</td><td>${c.s} ${c.no}</td><td class="num">${p.qty}</td><td class="num">${cadOf(c, p.ver) == null ? "—" : money(cadOf(c, p.ver))}</td></tr>`; }).join("")}</tbody></table>
-    <h2 style="margin-top:40px">Requests</h2>` : `<p class="empty" style="padding:30px 0">No open requests. New ones land here and you get a ${me.notify === "email" ? "email" : "Discord message"}.</p>`) +
+    <h2 style="margin-top:40px">Requests</h2>` : `<p class="empty" style="padding:30px 0">No open requests. New ones land here${notifyText(me) ? " and you get " + notifyText(me) : ""}.</p>`) +
     mine.map(r => { const tot = r.lines.reduce((n, l) => n + (l.bring === false ? 0 : (cadOf(card(l.id), l.ver) || 0) * l.qty), 0);
       return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Pickup ${r.event}${r.otherDay ? " · asked for another day" : ""} · today ${money(tot)}</small></h3>
       <table><tbody>${r.lines.map((l, i) => { const c = card(l.id); return `<tr><td style="width:30px"><input type="checkbox" data-i="${i}" ${l.bring === false ? "" : "checked"} aria-label="I'll bring this"></td><td>${thumb(c)}</td><td>${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">${l.qty} ×</td><td class="num">${cadOf(c, l.ver) == null ? "—" : money(cadOf(c, l.ver))}</td></tr>`; }).join("")}</tbody></table>
@@ -213,9 +214,9 @@ function terms() {
     <label for="cond">Condition you accept</label><input id="cond" value="${esc(T.condition)}">
     <label for="tt">Your terms</label><textarea id="tt" rows="4">${esc(T.text)}</textarea>
     <label for="blurb">About you (shown to players)</label><textarea id="blurb" rows="2">${esc(me.blurb || "")}</textarea>
-    <label for="notify">Tell me about new requests by</label><select id="notify"><option value="discord" ${me.notify === "discord" ? "selected" : ""}>Discord message</option><option value="email" ${me.notify === "email" ? "selected" : ""}>Email</option></select>
+    <fieldset class="notify"><legend>Tell me about new requests by</legend>${[["discord", "Discord message"], ["email", "Email"]].map(([k, t]) => `<label class="chk"><input type="checkbox" name="notify" value="${k}" ${[].concat(me.notify || []).includes(k) ? "checked" : ""}> ${t}</label>`).join("")}</fieldset>
     <p class="note" style="margin-top:20px">Your sign-in email and Discord name are set by Kung Fu Tea. Ask <a href="mailto:kftchshop@gmail.com">kftchshop@gmail.com</a> to change them.</p></div>`;
-  $("#pane").oninput = () => { me.buying = $("#buying").checked; T.pays = $("#pays").value; T.condition = $("#cond").value; T.text = $("#tt").value; me.blurb = $("#blurb").value; me.notify = $("#notify").value; persist(); };
+  $("#pane").oninput = () => { me.buying = $("#buying").checked; T.pays = $("#pays").value; T.condition = $("#cond").value; T.text = $("#tt").value; me.blurb = $("#blurb").value; me.notify = $$("input[name=notify]:checked").map(x => x.value); persist(); };
 }
 /* ---- History ---- */
 function history() {
