@@ -80,6 +80,8 @@ const thumb = c => c && c.img ? `<img class="thumb" src="${imgOf(c, 80)}" alt=""
 const nameOf = id => id === "bulk" ? "Bulk cards (under $1 each)" : (card(id) ? label(card(id)) : "Card #" + id);
 
 /* ---- Requests: what to bring, then mark each one done ---- */
+// Today's market estimate for the cards the vendor is bringing.
+const brought = r => r.lines.reduce((n, l) => n + (l.bring === false ? 0 : (cadOf(card(l.id), l.ver) || 0) * l.qty), 0);
 function requests() {
   const mine = d.requests.filter(r => r.vendorId === me.id && r.status === "open").sort((a, b) => a.event.localeCompare(b.event));
   const events = [...new Set(mine.map(r => r.event))];
@@ -88,15 +90,25 @@ function requests() {
   $("#pane").innerHTML = (mine.length ? `<h2>Pull list</h2><p class="note">Everything you're bringing${events.length ? " for " + events.join(", ") : ""}, sorted by set and number.</p>
     <table class="pull"><thead><tr><th></th><th>Card</th><th>Version</th><th>Set · No.</th><th class="num">Qty</th><th class="num">Market each</th></tr></thead><tbody>${pullRows.map(p => { const c = card(p.id); return `<tr><td>${thumb(c)}</td><td>${esc(label(c))}</td><td>${VER[p.ver]}</td><td>${c.s} ${c.no}</td><td class="num">${p.qty}</td><td class="num">${cadOf(c, p.ver) == null ? "—" : money(cadOf(c, p.ver))}</td></tr>`; }).join("")}</tbody></table>
     <h2 style="margin-top:40px">Requests</h2>` : `<p class="empty" style="padding:30px 0">No open requests. New ones land here${notifyText(me) ? " and you get " + notifyText(me) : ""}.</p>`) +
-    mine.map(r => { const tot = r.lines.reduce((n, l) => n + (l.bring === false ? 0 : (cadOf(card(l.id), l.ver) || 0) * l.qty), 0);
+    mine.map(r => { const tot = brought(r);
       return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Pickup ${r.event}${r.otherDay ? " · asked for another day" : ""} · today ${money(tot)}</small></h3>
       <table><tbody>${r.lines.map((l, i) => { const c = card(l.id); return `<tr><td style="width:30px"><input type="checkbox" data-i="${i}" ${l.bring === false ? "" : "checked"} aria-label="I'll bring this"></td><td>${thumb(c)}</td><td>${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">${l.qty} ×</td><td class="num">${cadOf(c, l.ver) == null ? "—" : money(cadOf(c, l.ver))}</td></tr>`; }).join("")}</tbody></table>
       <p class="note">Untick cards you can't bring; the player sees it on their request page.</p>
+      <div class="closeout"><label>Amount paid<input type="number" class="paid" step="0.01" min="0" inputmode="decimal" value="${(r._paid ?? tot).toFixed(2)}"></label>
+        <button class="btn ghost small" data-round="floor" title="Estimate rounded down to the nearest dollar">Round down</button><button class="btn ghost small" data-round="ceil" title="Estimate rounded up to the nearest dollar">Round up</button></div>
+      <label class="chk"><input type="checkbox" class="miss" ${r._track === false ? "" : "checked"}> Track cards I didn't have as missed revenue</label>
       <div class="acts"><button class="btn small" data-a="done">Completed</button><button class="btn ghost small" data-a="noshow">No-show</button></div></div>`; }).join("");
   $("#pane").onclick = $("#pane").onchange = e => {
     const box = e.target.closest(".box"); if (!box) return; const r = d.requests.find(x => x.code === box.dataset.code);
-    if (e.type === "change" && e.target.dataset.i != null) { const l = r.lines[e.target.dataset.i], b = e.target.checked; act(API.markLine(r.code, l.n, b), () => { l.bring = b; render(); }); }
-    const a = e.type === "click" && e.target.dataset.a; if (a) act(API.closeOrder(r.code, a), () => { r.status = a; r.closed = new Date().toISOString(); render(); });
+    if (e.type === "change" && e.target.dataset.i != null) { const l = r.lines[e.target.dataset.i], b = e.target.checked; act(API.markLine(r.code, l.n, b), () => { l.bring = b; delete r._paid; render(); }); }
+    const paid = box.querySelector(".paid");
+    if (e.target === paid) r._paid = +paid.value || 0;
+    if (e.target.classList.contains("miss")) r._track = e.target.checked;
+    const rd = e.type === "click" && e.target.dataset.round; // rounds today's estimate, not what's typed
+    if (rd) { r._paid = Math[rd](brought(r)); paid.value = r._paid.toFixed(2); }
+    const a = e.type === "click" && e.target.dataset.a;
+    if (a) { const extra = a === "done" ? { paid: Math.max(0, Math.round((+paid.value || 0) * 100) / 100), trackMissed: box.querySelector(".miss").checked } : {};
+      act(API.closeOrder(r.code, a, extra), () => { Object.assign(r, extra, { status: a, closed: new Date().toISOString() }); render(); }); }
   };
 }
 /* ---- Buy offers from players ---- */

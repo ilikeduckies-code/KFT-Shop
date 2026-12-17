@@ -188,7 +188,7 @@ const DEMO = (() => {
     async signOut() { sessionStorage.removeItem(SESS); },
     async saveVendor(v) { const d = get(); d.vendors = d.vendors.map(x => x.id === v.id ? v : x); put(d); },
     async myOrders(vid) { return get().orders.filter(o => o.vendorId === vid).map(o => ({ ...o, email: undefined })); },
-    async closeOrder(c, status) { const d = get(), o = byCode(d, c); o.status = status; o.closed = new Date().toISOString(); put(d); },
+    async closeOrder(c, status, extra = {}) { const d = get(), o = byCode(d, c); Object.assign(o, extra, { status, closed: new Date().toISOString() }); put(d); },
     async markLine(c, n, bring) { const d = get(), o = byCode(d, c); o.lines.find(l => l.n === n).bring = bring; put(d); },
   };
 })();
@@ -240,7 +240,7 @@ const SUPA = (() => {
       must(await c.rpc("save_rules", { p_vendor: v.id, p_rules: v.rules.map((r, n) => ({ id: r.id, position: n, name: r.name || "Rule", enabled: r.on !== false, min_price: r.when.minPrice ?? null, max_price: r.when.maxPrice ?? null,
         sets: r.when.sets || [], rarities: r.when.rarities || [], versions: r.when.versions || [], min_qty: r.minQty || 1, pay_type: r.pay.type, pay_value: r.pay.value || 0 })) })); },
     async myOrders(id) { const c = await client(); return must(await c.from("orders").select("*, order_lines(*)").eq("vendor_id", id).order("created_at", { ascending: false }).limit(500)).map(orderOut); },
-    async closeOrder(code, status) { must(await (await client()).from("orders").update({ status, closed_at: new Date().toISOString() }).eq("code", code)); },
+    async closeOrder(code, status, extra = {}) { must(await (await client()).from("orders").update({ status, closed_at: new Date().toISOString(), ...("paid" in extra ? { paid: extra.paid, track_missed: extra.trackMissed } : {}) }).eq("code", code)); },
     async markLine(code, n, bring) { must(await (await client()).from("order_lines").update({ bring }).eq("code", code).eq("n", n)); },
   };
 })();
