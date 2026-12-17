@@ -6,7 +6,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 <style>
-.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;min-height:calc(92vh - 64px);padding:40px 0 70px}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;min-height:calc(92vh - 64px);padding-block:40px 70px}
 .cta{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap}
 .fan{position:relative;height:500px}
 .fan img{position:absolute;width:44%;left:28%;top:7%;aspect-ratio:744/1039;border-radius:4.5%;box-shadow:0 18px 40px rgba(22,40,27,.28);transform-origin:50% 110%;transition:transform .8s var(--ease)}
@@ -149,7 +149,7 @@ function more() {
   const next = results.slice(shown, shown + 48); shown += next.length;
   $("#grid").insertAdjacentHTML("beforeend", next.map(c => `<div class="card" data-id="${c.id}">${faceHTML(c)}
     <div class="nm">${esc(c.n)}${c.v ? `<br><span class="meta">${esc(c.v)}</span>` : ""}</div><div class="meta">${esc(setLine(c))}</div>
-    <div class="vers">${versionsOf(c).map(v => { const p = cadOf(c, v); return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}">${VER[v]}<b>${p == null ? "No price" : money(p)}</b></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
+    <div class="vers">${versionsOf(c).map(v => { const p = cadOf(c, v); return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}"><span class="mv">${VER[v]}<b>${p == null ? "No price" : money(p)}</b></span></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
   $("#more").hidden = shown >= results.length;
 }
 $("#more").onclick = () => { more(); draw(); };

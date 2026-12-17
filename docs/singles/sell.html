@@ -6,7 +6,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 <style>
-.head{padding:64px 0 44px}
+.head{padding-block:64px 44px}
 .vendors{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
 .vcard{border:2px solid var(--g3);background:#fff;padding:20px;cursor:pointer;text-align:left;font:inherit;color:inherit;transition:transform .16s var(--ease)}
 .vcard:active{transform:scale(.98)}
@@ -85,7 +85,7 @@ function run() { results = search($("#q").value.trim()); shown = 0; $("#grid").i
 function tile(c) {
   return `<div class="card" data-id="${c.id}">${faceHTML(c)}<div class="nm">${esc(c.n)}${c.v ? `<br><span class="meta">${esc(c.v)}</span>` : ""}</div><div class="meta">${esc(setLine(c))}</div>
     <div class="vers">${versionsOf(c).map(v => { const o = offers(vendor, [{ c, ver: v, qty: 1 }])[0];
-      return `<button type="button" data-v="${v}" title="${esc(o.why)}">${VER[v]}<b>${o.each == null ? "—" : money(o.each)}</b></button>`; }).join("")}</div></div>`;
+      return `<button type="button" data-v="${v}" title="${esc(o.why)}"><span class="mv">${VER[v]}<b>${o.each == null ? "—" : money(o.each)}</b></span></button>`; }).join("")}</div></div>`;
 }
 function more() { const next = results.slice(shown, shown + 36); shown += next.length; $("#grid").insertAdjacentHTML("beforeend", next.map(tile).join("")); $("#more").hidden = shown >= results.length; }
 function redrawGrid() { $("#grid").innerHTML = results.slice(0, shown).map(tile).join(""); }

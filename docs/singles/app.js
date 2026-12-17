@@ -251,30 +251,32 @@ const FINE = matchMedia("(hover:hover) and (pointer:fine)").matches, CALM = matc
 function magnetic(root, sel) {
   if (!FINE || CALM || !root) return;
   let on = null;
-  const release = () => { if (on) { on.classList.remove("pull"); on.style.translate = ""; on = null; } };
+  const inner = b => b.querySelector(".mv") || b; // the label and price move, the button stays put
+  const release = () => { if (on) { const m = inner(on); m.classList.remove("pull"); m.style.translate = ""; on = null; } };
   root.addEventListener("pointermove", e => {
     const b = e.target.closest(sel);
     if (b !== on) release();
     if (!b || b.disabled) return;
-    on = b; b.classList.add("mag", "pull");
+    on = b; inner(b).classList.add("mag", "pull");
     const r = b.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
     const cap = (v, m) => Math.max(-m, Math.min(m, v)).toFixed(1);
-    b.style.translate = `${cap(dx * .28, 8)}px ${cap(dy * .38, 6)}px`; // a gentle lean, never more than 8px
+    inner(b).style.translate = `${cap(dx * .3, 7)}px ${cap(dy * .4, 4)}px`; // a gentle lean that stays inside the button
   });
   root.addEventListener("pointerleave", release);
 }
 // Pour the glass fill into a button, hold, then drain. Tapping again tops it up.
 function pour(b, hold = 2600) {
   let q = b.querySelector(".liq"); if (!q) { q = document.createElement("span"); q.className = "liq"; b.prepend(q); }
-  clearTimeout(b._drain); clearTimeout(b._light); b.classList.add("full");
+  clearTimeout(b._drain); clearTimeout(b._light);
+  b._light = setTimeout(() => b.classList.add("full"), CALM ? 0 : 380); // text turns white once the level passes it
   const from = getComputedStyle(q).transform;
   q.getAnimations().forEach(a => a.cancel());
-  q.animate([{ transform: from === "none" ? "translateY(102%)" : from }, { transform: "translateY(-4%)", offset: .7 }, { transform: "none" }],
-    { duration: CALM ? 1 : 420, easing: "cubic-bezier(.23,1,.32,1)", fill: "forwards" });
+  q.animate([{ transform: from === "none" ? "translateY(64%)" : from }, { transform: "translateY(-26%)", offset: .75 }, { transform: "translateY(-22%)" }], // ends with the ripple just above the top edge
+    { duration: CALM ? 1 : 800, easing: "cubic-bezier(.33,1,.68,1)", fill: "forwards" });
   b._drain = setTimeout(() => {
     b._light = setTimeout(() => b.classList.remove("full"), CALM ? 0 : 550); // text turns dark once the level is below it
     q.getAnimations().forEach(a => a.cancel());
-    q.animate([{ transform: "none" }, { transform: "translateY(102%)" }], { duration: CALM ? 300 : 1300, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" })
+    q.animate([{ transform: "translateY(-22%)" }, { transform: "translateY(64%)" }], { duration: CALM ? 300 : 1300, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" })
       .finished.then(() => q.parentNode && q.parentNode.removeChild(q), () => {});
   }, hold);
 }
