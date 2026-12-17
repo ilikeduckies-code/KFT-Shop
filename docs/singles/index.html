@@ -204,7 +204,7 @@ $("#send").onsubmit = async e => {
   const btn = $("#send").querySelector("button:last-of-type"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
   let code;
   try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, otherDay: $("#otherDay").checked,
-    lines: req.map(r => ({ ...r, est: cadOf(card(r.id), r.ver) })) }); }
+    lines: req.map(r => ({ ...r, est: cadOf(card(r.id), r.ver), name: label(card(r.id)) })) }); }
   catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
   btn.disabled = false; req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added"));
   $("#send").insertAdjacentHTML("beforebegin", `<div class="ok"><div class="eye">Request sent</div><div class="code">${code}</div><p>Keep this code. <a href="status.html?code=${code}">Open your request page</a> to see what the vendor marks and to cancel.</p></div>`);

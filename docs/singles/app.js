@@ -217,7 +217,7 @@ const SUPA = (() => {
       return vs.map(v => toVendor(v, items, rules)); },
     async placeOrder(kind, o) { const c = await client();
       return must(await c.rpc("place_order", { p_kind: kind, p_vendor: o.vendorId, p_nick: o.nickname, p_email: o.email || "", p_event: o.event, p_other_day: !!o.otherDay,
-        p_lines: o.lines.map(l => ({ id: l.id === "bulk" ? null : l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null })) })); },
+        p_lines: o.lines.map(l => ({ id: l.id === "bulk" ? null : l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, name: l.name || null })) })); },
     async getOrder(code) { const c = await client(); const o = must(await c.rpc("get_order", { p_code: code })); if (!o) return null;
       return { ...o, lines: (o.lines || []).map(l => ({ ...l, id: l.id == null ? "bulk" : l.id, est: l.est == null ? null : +l.est })) }; },
     async cancel(code) { must(await (await client()).rpc("cancel_order", { p_code: code })); },

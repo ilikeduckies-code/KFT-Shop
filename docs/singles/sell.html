@@ -128,7 +128,7 @@ $("#send").onsubmit = async e => {
   const btn = $("#send").querySelector("button:last-of-type"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
   let code;
   try { code = await API.placeOrder("sell", { vendorId: vendor.id, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value,
-    lines: offers(vendor, lines).map(l => ({ id: l.c === "bulk" ? "bulk" : l.c.id, ver: l.ver, qty: l.qty, est: l.each, why: l.why })) }); }
+    lines: offers(vendor, lines).map(l => ({ id: l.c === "bulk" ? "bulk" : l.c.id, ver: l.ver, qty: l.qty, est: l.each, why: l.why, name: l.c === "bulk" ? "Bulk cards" : label(l.c) })) }); }
   catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
   btn.disabled = false; $("#sendMsg").textContent = ""; lines = []; draw();
   $("#send").insertAdjacentHTML("beforebegin", `<div class="ok"><div class="eye">Sent to ${esc(vendor.name)}</div><div class="code">${code}</div><p>Bring the cards to game night. <a href="status.html?code=${code}">Your offer page</a> shows any changes.</p></div>`);
