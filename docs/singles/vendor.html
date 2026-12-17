@@ -66,7 +66,7 @@ async function start() {
     render();
   } catch (e) { $("#app").innerHTML = `<p class="warn">${esc(oops(e))}</p>`; }
 }
-const TABS = [["requests", "Requests"], ["sells", "Buy offers"], ["buylist", "Buy list"], ["rules", "Buy rules"], ["terms", "Terms & settings"], ["history", "History"]];
+const TABS = [["requests", "Requests"], ["sells", "Buy offers"], ["showcase", "Showcase"], ["buylist", "Buy list"], ["rules", "Buy rules"], ["terms", "Terms & settings"], ["history", "History"]];
 function render() {
   const openR = d.requests.filter(r => r.vendorId === me.id && r.status === "open").length, openS = d.sells.filter(r => r.vendorId === me.id && r.status === "open").length;
   $("#app").innerHTML = `<div class="head"><div><div class="eye">Vendor · ${esc(me.name)}</div><h1 style="margin-bottom:0">Your table</h1></div>
@@ -74,14 +74,14 @@ function render() {
     <div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${k === tab}">${t}${k === "requests" && openR ? ` (${openR})` : ""}${k === "sells" && openS ? ` (${openS})` : ""}</button>`).join("")}</div><div id="pane" style="padding-bottom:80px"></div>`;
   $("#out").onclick = () => API.signOut().then(signIn);
   $(".tabs").onclick = e => { const b = e.target.closest(".tab"); if (b) { tab = b.dataset.t; sel.clear(); render(); } };
-  ({ requests, sells, buylist, rules, terms, history })[tab]();
+  ({ requests, sells, showcase, buylist, rules, terms, history })[tab]();
 }
 const thumb = c => c && c.img ? `<img class="thumb" src="${imgOf(c, 80)}" alt="">` : '<span class="thumb"></span>';
 const nameOf = id => id === "bulk" ? "Bulk cards (under $1 each)" : (card(id) ? label(card(id)) : "Card #" + id);
 
 /* ---- Requests: what to bring, then mark each one done ---- */
 // Today's market estimate for the cards the vendor is bringing.
-const brought = r => r.lines.reduce((n, l) => n + (cadOf(card(l.id), l.ver) || 0) * haveOf(l), 0);
+const brought = r => r.lines.reduce((n, l) => n + (lineNow(l) || 0) * haveOf(l), 0);
 // Where the player's confirmation stands.
 const shortOf = r => r.lines.reduce((n, l) => n + (l.dropped ? 0 : l.qty - haveOf(l)), 0);
 const askState = r => r.confirm === "yes" ? `<span class="pill ok">Player confirmed pickup</span>`
@@ -96,9 +96,9 @@ function requests() {
     <h2 style="margin-top:40px">Requests</h2>` : `<p class="empty" style="padding:30px 0">No open requests. New ones land here${notifyText(me) ? " and you get " + notifyText(me) : ""}.</p>`) +
     mine.map(r => { const tot = brought(r);
       return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Pickup ${r.event}${r.otherDay ? " · asked for another day" : ""} · today ${money(tot)}</small></h3>
-      <table><tbody>${r.lines.map((l, i) => { const c = card(l.id); return `<tr><td style="width:92px">${l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">of ${l.qty}</td><td class="num">${cadOf(c, l.ver) == null ? "—" : money(cadOf(c, l.ver))}</td></tr>`; }).join("")}</tbody></table>
+      <table><tbody>${r.lines.map((l, i) => { const c = card(l.id); return `<tr><td style="width:92px">${l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">of ${l.qty}</td><td class="num">${lineNow(l) == null ? "—" : money(lineNow(l))}${l.firm ? '<br><span class="mute">firm</span>' : ""}</td></tr>`; }).join("")}</tbody></table>
       <p class="note">Set how many you have of each card. If you're short, send the player an update: they confirm pickup, remove cards or cancel on their request page, and you get a Discord message.</p>
-      <div class="askrow">${askState(r)}${shortOf(r) > 0 ? `<button class="btn ghost small" data-ask="1">${r.confirm ? "Send update again" : "Send update to player"}</button><span class="mute">${shortOf(r)} card${shortOf(r) === 1 ? "" : "s"} short</span>` : ""}</div>
+      <div class="askrow">${askState(r)}${shortOf(r) > 0 ? `<button class="btn ghost small" data-ask="1">${r.confirm ? "Send update again" : "Send update to player"}</button><span class="mute">${shortOf(r)} card${shortOf(r) === 1 ? "" : "s"} short</span>` : ""}<button class="btn ghost small" data-none="1" style="margin-left:auto">None in stock</button></div>
       <div class="closeout"><label>Amount paid<input type="number" class="paid" step="0.01" min="0" inputmode="decimal" value="${(r._paid ?? tot).toFixed(2)}"></label>
         <button class="btn ghost small" data-round="floor" title="Estimate rounded down to the nearest dollar">Round down</button><button class="btn ghost small" data-round="ceil" title="Estimate rounded up to the nearest dollar">Round up</button></div>
       <label class="chk"><input type="checkbox" class="miss" ${r._track === false ? "" : "checked"}> Track cards I didn't have as missed revenue</label>
@@ -107,6 +107,8 @@ function requests() {
     const box = e.target.closest(".box"); if (!box) return; const r = d.requests.find(x => x.code === box.dataset.code);
     if (e.type === "change" && e.target.dataset.i != null) { const l = r.lines[e.target.dataset.i], h = Math.max(0, Math.min(l.qty, Math.round(+e.target.value || 0)));
       act(API.setHave(r.code, l.n, h), () => { l.have = h; l.bring = h > 0; delete r._paid; render(); }); }
+    if (e.type === "click" && e.target.dataset.none && confirm(`Mark every card 0 and close ${r.code}? ${r.nickname} sees that it can't be filled.`))
+      act(API.noStock(r.code), () => { r.lines.forEach(l => { l.have = 0; l.bring = false; }); Object.assign(r, { status: "unfilled", confirm: "asked", closed: new Date().toISOString() }); render(); });
     if (e.type === "click" && e.target.dataset.ask) act(API.askPlayer(r.code), () => { Object.assign(r, { confirm: "asked", askedAt: new Date().toISOString() }); render(); });
     const paid = box.querySelector(".paid");
     if (e.target === paid) r._paid = +paid.value || 0;
@@ -142,12 +144,7 @@ function buylist() {
     <table id="bl"><thead><tr><th></th><th></th><th>Card</th><th>Version</th><th class="num">Market</th><th>You pay</th><th class="num">Each</th><th></th></tr></thead><tbody></tbody></table>
     <p class="note" style="margin-top:12px">Buy list prices come before your <button class="link" data-goto="rules">buy rules</button>. Players see this list on the sell page.</p>`;
   drawList();
-  // quick add
-  const inp = $("#add"), ul = $("#addList"); let hits = [], hi = 0;
-  const show = () => { ul.hidden = !hits.length; inp.setAttribute("aria-expanded", !!hits.length); ul.innerHTML = hits.map((c, i) => `<li role="option" data-id="${c.id}" aria-selected="${i === hi}">${thumb(c)}<span>${esc(label(c))}<br><span class="mute">${esc(setLine(c))}</span></span></li>`).join(""); };
-  inp.oninput = () => { hits = inp.value.trim() ? search(inp.value.trim()).slice(0, 8) : []; hi = 0; show(); };
-  inp.onkeydown = e => { if (e.key === "ArrowDown") { hi = Math.min(hi + 1, hits.length - 1); show(); e.preventDefault(); } if (e.key === "ArrowUp") { hi = Math.max(hi - 1, 0); show(); e.preventDefault(); } if (e.key === "Enter" && hits[hi]) { e.preventDefault(); addItem(hits[hi]); inp.value = ""; hits = []; show(); } if (e.key === "Escape") { hits = []; show(); } };
-  ul.onmousedown = e => { const li = e.target.closest("li"); if (li) { e.preventDefault(); addItem(card(+li.dataset.id)); inp.value = ""; hits = []; show(); inp.focus(); } };
+  picker($("#add"), $("#addList"), c => addItem(c));
   $("#addMany").onclick = () => { let r; try { r = parseDeck($("#many").value, { skipRunes: false, side: true }); } catch (e) { $("#manyMsg").textContent = "Couldn't read that."; return; } r.lines.forEach(l => addItem(l.c, true)); persist(); drawList(); $("#manyMsg").textContent = `Added ${r.lines.length}` + (r.unknown.length ? `, couldn't match ${r.unknown.length}` : ""); };
   // list default
   $$("[data-def]").forEach(el => el.oninput = () => { const k = el.dataset.k; if (k === "type") L.defaultPay.type = el.value; else L.defaultPay.value = +el.value; persist(); drawList(); });
@@ -158,6 +155,13 @@ function buylist() {
   $("#bDel").onclick = () => { L.items = L.items.filter(i => !sel.has(i)); sel.clear(); persist(); drawList(); };
   $("[data-all]").onclick = () => { sel = sel.size === L.items.length ? new Set() : new Set(L.items); drawList(); };
   $("[data-goto]").onclick = () => { tab = "rules"; render(); };
+}
+function picker(inp, ul, pick) {
+  let hits = [], hi = 0;
+  const show = () => { ul.hidden = !hits.length; inp.setAttribute("aria-expanded", !!hits.length); ul.innerHTML = hits.map((c, i) => `<li role="option" data-id="${c.id}" aria-selected="${i === hi}">${thumb(c)}<span>${esc(label(c))}<br><span class="mute">${esc(setLine(c))}</span></span></li>`).join(""); };
+  inp.oninput = () => { hits = inp.value.trim() ? search(inp.value.trim()).slice(0, 8) : []; hi = 0; show(); };
+  inp.onkeydown = e => { if (e.key === "ArrowDown") { hi = Math.min(hi + 1, hits.length - 1); show(); e.preventDefault(); } if (e.key === "ArrowUp") { hi = Math.max(hi - 1, 0); show(); e.preventDefault(); } if (e.key === "Enter" && hits[hi]) { e.preventDefault(); pick(hits[hi]); inp.value = ""; hits = []; show(); } if (e.key === "Escape") { hits = []; show(); } };
+  ul.onmousedown = e => { const li = e.target.closest("li"); if (li) { e.preventDefault(); pick(card(+li.dataset.id)); inp.value = ""; hits = []; show(); inp.focus(); } };
 }
 function addItem(c, quiet) { const L = me.buyList; if (!L.items.some(i => i.cardId === c.id)) L.items.unshift({ cardId: c.id, ver: versionsOf(c)[0] || "*", pay: null }); if (!quiet) { persist(); drawList(); } }
 function eachSel(fn) { if (!sel.size) { $("#selN").textContent = "Select cards first"; return; } sel.forEach(fn); persist(); drawList(); }
@@ -176,6 +180,36 @@ function drawList() {
     if (e.target.dataset.k === "value") { i.pay.value = +e.target.value; persist(); const ver = i.ver === "*" ? versionsOf(card(i.cardId))[0] : i.ver, each = applyPay(i.pay, cadOf(card(i.cardId), ver)); tr.querySelector("b").textContent = each == null ? "—" : money(each); return; } // keep focus while typing
     persist(); drawList(); };
   $("#bl tbody").onclick = e => { if (e.target.dataset.del == null) return; const tr = e.target.closest("tr"); sel.delete(L.items[tr.dataset.n]); L.items.splice(tr.dataset.n, 1); persist(); drawList(); };
+}
+/* ---- Showcase: the cards players see under your name on Find cards ---- */
+let stock = null;
+async function showcase() {
+  $("#pane").innerHTML = `<p class="lead" style="font-size:17px">These cards show on your tab under Find cards. Leave a price blank to follow the market, or set a firm price that won't change.</p>
+    <div class="row2" style="align-items:end;max-width:900px;margin-top:16px"><div><label for="col">Collectr showcase link</label><div class="findrow"><input id="col" placeholder="https://app.getcollectr.com/showcase/profile/@yourname" value="${me.collectr ? "https://app.getcollectr.com/showcase/profile/@" + esc(me.collectr) : ""}"><button class="btn small" id="colSave">Save</button></div>
+      <p class="note" id="colMsg">Your Riftbound cards from Collectr are added within 3 hours of saving, then refreshed every 3 hours.</p></div>
+      <div><label>Add a single card</label><div class="drop"><input id="add" placeholder="Search a card to add" autocomplete="off" role="combobox" aria-expanded="false"><ul id="addList" role="listbox" hidden></ul></div><p class="note">For cards that aren't on Collectr.</p></div></div>
+    <table id="sc" style="margin-top:18px"><thead><tr><th></th><th>Card</th><th>Version</th><th>From</th><th class="num">Market</th><th>Firm price</th><th></th></tr></thead><tbody><tr><td colspan="7" class="empty">Loading…</td></tr></tbody></table>`;
+  $("#colSave").onclick = () => { const v = $("#col").value.trim(), h = v ? (/@?([A-Za-z0-9_.-]{1,40})\/?$/.exec(v) || [])[1] : "";
+    if (v && !h) { $("#colMsg").textContent = "That doesn't look like a Collectr showcase link."; return; }
+    me.collectr = h || ""; act(API.saveVendor(me), () => $("#colMsg").textContent = h ? `Saved @${h}. Your cards show up within 3 hours.` : "Removed. Your Collectr cards drop off at the next refresh."); };
+  picker($("#add"), $("#addList"), c => { const ver = versionsOf(c).find(v => cadOf(c, v) != null) || "N", r = { vendorId: me.id, id: c.id, ver, added: true, price: null };
+    act(API.saveStock(r), () => { stock = stock.filter(x => !(x.id === r.id && x.ver === r.ver)).concat(r); drawShowcase(); }); });
+  try { stock = await API.stock(me.id); } catch (e) { $("#sc tbody").innerHTML = `<tr><td colspan="7" class="warn">${esc(oops(e))}</td></tr>`; return; }
+  drawShowcase();
+}
+function drawShowcase() {
+  const list = showcaseOf(me.id, stock).sort((a, b) => (cadOf(card(b.id), b.ver) || 0) - (cadOf(card(a.id), a.ver) || 0));
+  $("#sc tbody").innerHTML = list.length ? list.map(x => { const c = card(x.id), m = cadOf(c, x.ver);
+    return `<tr data-id="${x.id}" data-v="${x.ver}" data-a="${x.added ? 1 : ""}"><td>${thumb(c)}</td><td>${esc(label(c))}<br><span class="mute">${esc(setLine(c))}</span></td><td>${VER[x.ver]}</td>
+      <td>${x.added ? "Added" : "Collectr"}</td><td class="num">${m == null ? "—" : money(m)}</td>
+      <td><input type="number" class="fp" min="0.01" step="0.01" inputmode="decimal" placeholder="Market" value="${x.price ?? ""}" style="width:110px" aria-label="Firm price for ${esc(label(c))}"></td>
+      <td>${x.added ? '<button class="link" data-del aria-label="Remove">✕</button>' : ""}</td></tr>`; }).join("")
+    : `<tr><td colspan="7" class="empty">No cards yet. Link your Collectr or add single cards above.</td></tr>`;
+  $("#sc tbody").onchange = e => { if (!e.target.classList.contains("fp")) return; const tr = e.target.closest("tr"), price = +e.target.value > 0 ? Math.round(+e.target.value * 100) / 100 : null;
+    const r = { vendorId: me.id, id: +tr.dataset.id, ver: tr.dataset.v, added: !!tr.dataset.a, price }, keep = r.added || price != null;
+    act(keep ? API.saveStock(r) : API.delStock(r), () => { stock = stock.filter(x => !(x.id === r.id && x.ver === r.ver)).concat(keep ? [r] : []); }); };
+  $("#sc tbody").onclick = e => { if (e.target.dataset.del == null) return; const tr = e.target.closest("tr"), r = { vendorId: me.id, id: +tr.dataset.id, ver: tr.dataset.v };
+    act(API.delStock(r), () => { stock = stock.filter(x => !(x.id === r.id && x.ver === r.ver)); drawShowcase(); }); };
 }
 /* ---- Buy rules: the community-made part ---- */
 const RAR = ["Common", "Uncommon", "Rare", "Epic", "Showcase", "Promo"];
@@ -239,13 +273,13 @@ function terms() {
 }
 /* ---- History ---- */
 function history() {
-  const done = d.requests.filter(r => r.vendorId === me.id && r.status !== "open").map(r => ({ ...r, kind: "Sold", val: r.lines.reduce((n, l) => n + (l.bring === false ? 0 : (l.est || 0) * l.qty), 0) }))
+  const done = d.requests.filter(r => r.vendorId === me.id && r.status !== "open").map(r => ({ ...r, kind: "Sold", val: r.paid ?? r.lines.reduce((n, l) => n + (l.est || 0) * haveOf(l), 0) }))
     .concat(d.sells.filter(r => r.vendorId === me.id && r.status !== "open").map(r => ({ ...r, kind: "Bought", val: r.lines.reduce((n, l) => n + (l.est || 0) * l.qty, 0) })))
     .sort((a, b) => (b.closed || "").localeCompare(a.closed || ""));
   const sum = k => done.filter(r => r.kind === k && r.status === "done").reduce((n, r) => n + r.val, 0);
   $("#pane").innerHTML = `<p class="lead" style="font-size:17px">Estimated values when each one was sent. Your final prices at the table aren't recorded here.</p>
     <p style="margin:14px 0">Sold ${money(sum("Sold"))} · Bought ${money(sum("Bought"))}</p>
-    <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Est. value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
+    <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Est. value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player", unfilled: "None in stock" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
 }
 start();
 </script></body></html>

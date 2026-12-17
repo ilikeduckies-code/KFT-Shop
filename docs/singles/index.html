@@ -60,6 +60,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
   <div class="eye">Find cards</div><h2>Search Riftbound</h2>
   <div class="split">
     <div>
+      <div class="tabs" id="shops" role="tablist" hidden></div><p class="note" id="shopNote" hidden></p>
       <div class="tools"><input id="q" placeholder="Card name, set or number, e.g. “Ahri” or “OGN-066”" autocomplete="off" aria-label="Search cards">
         <select id="sort" aria-label="Sort"><option value="name">A to Z</option><option value="high">Price, high first</option><option value="low">Price, low first</option></select></div>
       <div class="chips" id="sets"></div>
@@ -121,6 +122,10 @@ chrome("index.html");
 const CART = "kftSingles.cart";
 let req = JSON.parse(localStorage.getItem(CART) || "[]"); // [{id, ver, qty}]
 let results = [], shown = 0, setF = "";
+// Vendor showcases: shop = the vendor whose tab is open (null = all of Riftbound). STOCK holds each vendor's added cards and firm prices.
+let shop = null, shopKeys = null; const STOCK = {};
+const firmOf = (c, v) => { const x = (STOCK[$("#vendor").value] || []).find(r => r.id === c.id && r.ver === v && r.price != null); return x ? x.price : null; };
+const priceOf = (c, v) => firmOf(c, v) ?? cadOf(c, v);
 const keepCart = () => localStorage.setItem(CART, JSON.stringify(req));
 
 loadCards().then(() => {
@@ -146,7 +151,17 @@ loadCards().then(() => {
   $("#sets").onclick = e => { const b = e.target.closest(".chip"); if (!b) return; setF = b.dataset.s; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x === b)); run(); };
   run(); draw();
   ticker(c => { $("#q").value = c.n; setF = ""; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x.dataset.s === "")); run(); $("#find").scrollIntoView({ behavior: CALM ? "auto" : "smooth" }); });
-  API.vendors().then(vs => $("#vendor").innerHTML = vs.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join("")).catch(e => $("#sendMsg").textContent = oops(e));
+  API.vendors().then(async vs => { $("#vendor").innerHTML = vs.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join("");
+    await Promise.all(vs.map(v => API.stock(v.id).then(s => STOCK[v.id] = s, () => STOCK[v.id] = [])));
+    const tabs = vs.map(v => [v, showcaseOf(v.id, STOCK[v.id]).length]).filter(([, n]) => n);
+    if (tabs.length) { $("#shops").hidden = false;
+      $("#shops").innerHTML = `<button class="tab" role="tab" data-v="" aria-selected="true">All Riftbound</button>` + tabs.map(([v, n]) => `<button class="tab" role="tab" data-v="${v.id}" aria-selected="false">${esc(v.name)}'s showcase (${n})</button>`).join("");
+      $("#shops").onclick = e => { const b = e.target.closest(".tab"); if (!b) return; shop = b.dataset.v || null; $$(".tab", $("#shops")).forEach(x => x.setAttribute("aria-selected", x === b));
+        if (shop) $("#vendor").value = shop;
+        const v = vs.find(x => x.id === shop), sv = (DATA.showcase || {})[shop];
+        $("#shopNote").hidden = !shop; if (shop) $("#shopNote").innerHTML = `Cards ${esc(v.name)} has listed. A <b>firm</b> price is set by the vendor and doesn't follow the market.${sv ? ` From <a href="${esc(sv.url)}" target="_blank" rel="noopener">their Collectr</a> and cards they added.` : ""}`;
+        run(); }; }
+    run(); }).catch(e => $("#sendMsg").textContent = oops(e));
   $("#event").innerHTML = nextEvents().map(e => `<option value="${e.iso}">${fmtDate(e.date)}, ${e.time}</option>`).join("");
   $("#eventNote").textContent = `At ${PLACE}. Requests made on a game night go to the next one.`;
 }).catch(e => { $("#grid").innerHTML = `<p class="warn">Card list didn't load. Refresh to try again.</p>`; console.error(e); });
@@ -154,20 +169,23 @@ loadCards().then(() => {
 function run() {
   const q = $("#q").value.trim(), sort = $("#sort").value;
   results = search(q, setF);
+  shopKeys = shop ? new Set(showcaseOf(shop, STOCK[shop]).map(x => x.id + x.ver)) : null;
+  if (shopKeys) results = results.filter(c => versionsOf(c).some(v => shopKeys.has(c.id + v)));
   const top = c => Math.max(...versionsOf(c).map(v => cadOf(c, v) || 0), 0);
   if (sort === "high") results.sort((a, b) => top(b) - top(a)); else if (sort === "low") results.sort((a, b) => top(a) - top(b));
   shown = 0; $("#grid").innerHTML = ""; more(); draw();
-  $("#count").textContent = `${results.length} card${results.length === 1 ? "" : "s"}` + (q || setF ? "" : " in Riftbound") + ` · prices from ${DATA.prices.slice(0, 10)} · ${rateLine()}`;
+  $("#count").textContent = `${results.length} card${results.length === 1 ? "" : "s"}` + (shop ? " in this showcase" : q || setF ? "" : " in Riftbound") + ` · prices from ${DATA.prices.slice(0, 10)} · ${rateLine()}`;
 }
 function more() {
   const next = results.slice(shown, shown + 48); shown += next.length;
   $("#grid").insertAdjacentHTML("beforeend", next.map(c => `<div class="card" data-id="${c.id}">${faceHTML(c)}
     <div class="nm" title="${esc(c.n)}">${esc(c.n)}</div>${c.v ? `<div class="meta" title="${esc(c.v)}">${esc(c.v)}</div>` : ""}<div class="meta" title="${esc(setLine(c))}">${esc(setLine(c))}</div>
-    <div class="vers">${versionsOf(c).map(v => { const p = cadOf(c, v); return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}"><span class="mv">${VER[v]}<b>${p == null ? "No price" : money(p)}</b></span></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
+    <div class="vers">${versionsOf(c).filter(v => !shopKeys || shopKeys.has(c.id + v)).map(v => { const p = priceOf(c, v), f = firmOf(c, v) != null; return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(f ? "Firm price set by the vendor" : priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}"><span class="mv">${VER[v]}${f ? " · firm" : ""}<b>${p == null ? "No price" : money(p)}</b></span></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
   $("#more").hidden = shown >= results.length;
 }
 $("#more").onclick = () => { more(); draw(); };
 magnetic($("#grid"), ".vers button");
+$("#vendor").onchange = run; // firm prices are per vendor
 let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(run, 120); };
 $("#sort").onchange = run;
 $("#grid").onclick = e => {
@@ -178,7 +196,7 @@ $("#grid").onclick = e => {
 function draw() {
   if (!DATA) return;
   let tot = 0;
-  $("#lines").innerHTML = req.length ? req.map((r, i) => { const c = card(r.id), p = cadOf(c, r.ver); tot += (p || 0) * r.qty;
+  $("#lines").innerHTML = req.length ? req.map((r, i) => { const c = card(r.id), p = priceOf(c, r.ver); tot += (p || 0) * r.qty;
     return `<div class="line">${c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(c.n)}</b><small>${esc(c.v ? c.v + " · " : "")}${VER[r.ver]} · ${esc(c.s)} ${esc(c.no)}</small>
       <span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One fewer">−</button>${r.qty}<button type="button" data-i="${i}" data-d="1" aria-label="One more">+</button></span></div>
       <span class="r">${p == null ? "No price" : money(p * r.qty)}</span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card.</p>';
@@ -207,7 +225,7 @@ $("#send").onsubmit = async e => {
   const btn = $("#send").querySelector("button:last-of-type"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
   let code;
   try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, otherDay: $("#otherDay").checked,
-    lines: req.map(r => ({ ...r, est: cadOf(card(r.id), r.ver), name: label(card(r.id)) })) }); }
+    lines: req.map(r => ({ ...r, est: priceOf(card(r.id), r.ver), name: label(card(r.id)) })) }); }
   catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
   btn.disabled = false; req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added"));
   $("#send").insertAdjacentHTML("beforebegin", `<div class="ok"><div class="eye">Request sent</div><div class="code">${code}</div>${keepCodeHTML(code, "request")}${discordHTML()}</div>`);

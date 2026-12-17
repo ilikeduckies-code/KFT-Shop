@@ -11,9 +11,13 @@ const SETS = { OGN: "Origins", OGS: "Origins: Proving Grounds", SFD: "Spiritforg
 
 const get = async (url, as = "json") => { const r = await fetch(url, { headers: { "user-agent": "kft-singles-builder" } }); if (!r.ok) throw new Error(url + " → " + r.status); return as === "json" ? r.json() : r.text(); };
 
-// Vendors' public Collectr showcases, for "from their binder" on the request page.
-// shortcut: handles live here, not in the vendor's settings; move them to Supabase once a second vendor joins.
-const SHOWCASES = { j3: { name: "J3Origins", handle: "j3origins" } };
+// Vendors' public Collectr showcases, for the vendor's tab on the request page. Each vendor links theirs in Terms & settings.
+async function showcases() {
+  const cfg = fs.readFileSync(path.join(__dirname, "docs", "singles", "config.js"), "utf8"), url = /url:\s*"([^"]+)"/.exec(cfg)[1], key = /anonKey:\s*"([^"]+)"/.exec(cfg)[1];
+  const r = await fetch(url + "/rest/v1/vendors_public?select=id,name,collectr&collectr=not.is.null", { headers: { apikey: key, authorization: "Bearer " + key } });
+  if (!r.ok) throw new Error("vendors → " + r.status);
+  return Object.fromEntries((await r.json()).map(v => [v.id, { name: v.name, handle: v.collectr }]));
+}
 async function showcase(handle) {
   // Collectr has no public API; its showcase page embeds the portfolio as JSON. Its product_id is TCGplayer's, same as our card ids.
   const html = (await get(`https://app.getcollectr.com/showcase/profile/@${handle}`, "text")).replace(/\\"/g, '"');
@@ -76,7 +80,8 @@ async function main() {
   // A Collectr hiccup must not break prices: keep the last good showcase instead.
   let old = {}; try { old = JSON.parse(fs.readFileSync(OUT, "utf8")).showcase || {}; } catch (e) {}
   const ids = new Set(cards.map(c => c.id)), show = {};
-  for (const [v, s] of Object.entries(SHOWCASES)) {
+  let list = null; try { list = await showcases(); } catch (e) { console.warn(`vendor list: ${e.message}; keeping the last showcases`); Object.assign(show, old); }
+  for (const [v, s] of Object.entries(list || {})) {
     try { const list = (await showcase(s.handle)).filter(x => ids.has(x.id)); if (!list.length) throw new Error("no Riftbound cards found");
       show[v] = { name: s.name, url: `https://app.getcollectr.com/showcase/profile/@${s.handle}`, cards: list }; }
     catch (e) { console.warn(`Collectr ${s.handle}: ${e.message}; keeping the last copy`); if (old[v]) show[v] = old[v]; }
