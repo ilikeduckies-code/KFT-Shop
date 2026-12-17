@@ -17,7 +17,7 @@ end $$;
 
 -- 2. The vendor's Collectr showcase handle (the build job reads it every 3 hours).
 alter table vendors add column if not exists collectr text check (collectr ~ '^[A-Za-z0-9_.-]{1,40}$');
-grant update (collectr) on vendors to authenticated;
+grant select (collectr) on vendors to authenticated; grant update (collectr) on vendors to authenticated; -- vendors read only listed columns (schema.sql)
 create or replace view vendors_public as
   select id, name, blurb, buying, terms_text, terms_pays, terms_condition, default_pay_type, default_pay_value, collectr from vendors where active;
 grant select on vendors_public to anon, authenticated;
