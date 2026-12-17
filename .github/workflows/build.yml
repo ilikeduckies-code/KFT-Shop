@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [build.js, test.js, indexnow.js]
+    paths: [build.js, test.js, indexnow.js, singles-data.js]
 permissions:
   contents: write
 concurrency:
@@ -23,6 +23,7 @@ jobs:
           node-version: "22"
       - run: node test.js
       - run: node build.js
+      - run: node singles-data.js
       - name: Commit changes
         run: |
           git config user.name "shop-bot"

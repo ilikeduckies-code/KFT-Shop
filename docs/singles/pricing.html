@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Riftbound Card Prices Work | KFT Singles</title>
+<meta name="description" content="Exactly how KFT Singles works out Riftbound card prices in Canadian dollars: the market price source, the exchange rate, the math, and how vendors set buy prices.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<style>
+.doc{max-width:820px}
+.doc p,.doc li{max-width:64ch}
+.doc ul,.doc ol{padding-left:20px;margin:10px 0}
+.doc li{margin:6px 0}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--g3);margin:24px 0}
+.facts div{padding:18px;border-right:1px solid var(--line)}.facts div:last-child{border:0}
+.facts b{display:block;font:700 30px Oswald,sans-serif;color:var(--g3)}
+.facts span{font-size:13px;color:var(--mute)}
+.math{display:grid;grid-template-columns:160px 1fr;gap:28px;align-items:start;margin-top:20px}
+.math img,.math .ph{width:160px;aspect-ratio:744/1039;border-radius:4.5%;background:#e9e6dc}
+.eq{font:500 clamp(20px,2.4vw,28px)/1.5 Oswald,sans-serif;color:var(--g3)}
+.eq small{display:block;font:14px Lato,sans-serif;color:var(--mute)}
+.steps{counter-reset:s;list-style:none;padding:0!important}
+.steps li{counter-increment:s;padding-left:44px;position:relative;margin:16px 0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-4px;font:700 30px Oswald,sans-serif;color:#b9c7ba}
+.calc{background:#fff;border:2px solid var(--g3);padding:20px;margin-top:16px}
+.calc .drop{position:relative}.calc ul{position:absolute;left:0;right:0;top:100%;background:#fff;border:2px solid var(--g3);border-top:0;list-style:none;padding:0;z-index:5;max-height:300px;overflow:auto}
+.calc li{padding:8px 12px;cursor:pointer;font-size:14px}.calc li:hover{background:var(--cream)}
+@media (max-width:700px){.facts{grid-template-columns:1fr}.facts div{border-right:0;border-bottom:1px solid var(--line)}.math{grid-template-columns:1fr}}
+</style></head><body>
+<main>
+<section class="white" style="padding-bottom:40px"><div class="wrap doc">
+  <div class="eye">How prices work</div>
+  <h1>Every number,<br>shown in full</h1>
+  <p class="lead">The prices on this site come from public data and one multiplication. Nothing is added. Here's exactly where each number comes from, with today's real figures.</p>
+  <div class="facts"><div><b id="fRate">…</b><span>US dollar in Canadian dollars, Bank of Canada, <span id="fRateD"></span></span></div>
+    <div><b id="fDate">…</b><span>Date of today's card prices</span></div><div><b id="fCount">…</b><span>Riftbound cards priced</span></div></div>
+</div></section>
+
+<section class="cream"><div class="wrap doc">
+  <div class="eye">Buying from a vendor</div><h2>The estimate you see</h2>
+  <ol class="steps">
+    <li><b>Market price, in US dollars.</b> We use the TCGplayer market price for each card and version (normal or foil). TCGplayer is the biggest card marketplace in North America, and its market price is based on recent completed sales there. We read it through <a href="https://tcgcsv.com" rel="noopener">TCGCSV</a>, a free service that copies TCGplayer's prices once a day.</li>
+    <li><b>Converted to Canadian dollars.</b> We multiply by the Bank of Canada's daily USD/CAD exchange rate, the official rate published each business day.</li>
+    <li><b>Rounded to the cent.</b> That's the estimate. No fee, no markup, no shipping.</li>
+  </ol>
+  <div class="math" id="ex"></div>
+  <h3 style="margin-top:40px">Things to know</h3>
+  <ul>
+    <li><b>It's an estimate.</b> The vendor sets the final price when you meet. Condition, how many copies they have and what they paid all play a part. You can say no to any card at the table.</li>
+    <li><b>It updates every day until pickup.</b> If a card's price moves between your request and game night, your request page shows the new estimate and what it was when you sent it.</li>
+    <li><b>Special printings are separate cards.</b> Alternate art, overnumbered, signature and promo printings each have their own market price, so they're listed on their own.</li>
+    <li><b>"No price" means no recent sales.</b> Some cards haven't sold on TCGplayer lately. We don't guess. Ask the vendor at the table.</li>
+    <li><b>US market, Canadian dollars.</b> TCGplayer has the most Riftbound sales to go on, so we use its price and convert it at the official rate.</li>
+  </ul>
+</div></section>
+
+<section class="white" id="buying"><div class="wrap doc">
+  <div class="eye">Selling to a vendor</div><h2>How buy prices work</h2>
+  <p>Vendors buy cards too, but not at the price they sell them for. Each vendor sets their own buy prices, and the sell page shows their exact rules before you bring anything.</p>
+  <ol class="steps">
+    <li><b>Their buy list comes first.</b> A vendor can list specific cards they want and set a price for each: a percentage of the market price or a flat dollar amount.</li>
+    <li><b>Then their rules, in order.</b> Every other card is priced by the vendor's rules, such as "cards $10 and up: 65% of market" or "bulk: $0.01 each for 500+ cards under $1". The first rule that fits a card is the one used.</li>
+    <li><b>Some rules need a minimum.</b> A bulk rule might only apply when you bring 500 or more cards. The sell page tells you when you're short.</li>
+  </ol>
+  <p>Kung Fu Tea doesn't set, suggest or take a cut of any buy price. Vendors check condition and confirm the amount at the table.</p>
+  <div id="rulesNow"></div>
+</div></section>
+
+<section class="cream"><div class="wrap doc">
+  <div class="eye">Check any card</div><h2>Do the math yourself</h2>
+  <div class="calc"><div class="drop"><input id="cq" placeholder="Search a card" autocomplete="off" aria-label="Search a card"><ul id="cl" hidden></ul></div><div id="cout" style="margin-top:16px"></div></div>
+  <h3 style="margin-top:40px">The raw data</h3>
+  <p>The full price file this site uses is public: <a href="data/riftbound.json">riftbound.json</a>. It's rebuilt from TCGCSV and the Bank of Canada every day. Card names and images come from Riot Games' official card gallery.</p>
+  <h3 style="margin-top:28px">Who makes money here</h3>
+  <p>Vendors, from the cards they sell and buy. Kung Fu Tea doesn't charge players or vendors, take a cut or handle any money. We host game nights and hope you grab a drink while you're here.</p>
+</div></section>
+</main>
+<script src="config.js"></script><script src="app.js"></script>
+<script>
+chrome("pricing.html");
+let VS = [];
+Promise.all([loadCards(), API.vendors().catch(e => (console.error(e), []))]).then(([, vs]) => {
+  VS = vs;
+  $("#fRate").textContent = DATA.rate.usdcad.toFixed(4); $("#fRateD").textContent = DATA.rate.date;
+  $("#fDate").textContent = DATA.prices.slice(0, 10); $("#fCount").textContent = DATA.cards.filter(c => versionsOf(c).some(v => c.usd[v] != null)).length.toLocaleString();
+  // Worked example: a real alternate-art card with a market price today.
+  const ex = DATA.cards.find(c => c.img && /alternate art/i.test(c.v) && c.usd.F > 2) || DATA.cards.find(c => c.img && c.usd.F);
+  $("#ex").innerHTML = mathHTML(ex, "F", true);
+  const v = VS.find(x => x.buying);
+  if (v) $("#rulesNow").innerHTML = `<h3 style="margin-top:28px">Example: the rules ${esc(v.name)} uses today</h3><ul>${(v.rules || []).filter(r => r.on !== false).map(r => `<li><b>${esc(r.name)}</b>: ${payText(r.pay)}${r.minQty > 1 ? `, when you bring ${r.minQty}+ cards` : ""}</li>`).join("")}<li>Anything else: ${v.buyList.items.length ? `buy list cards at ${payText(v.buyList.defaultPay)} unless priced on their own` : "not buying"}</li></ul>`;
+});
+function mathHTML(c, ver, big) {
+  const u = c.usd[ver], cad = cadOf(c, ver), v = VS.find(x => x.buying), o = v && offers(v, [{ c, ver, qty: 1 }])[0];
+  return `${c.img ? `<img src="${imgOf(c, 320)}" alt="${esc(label(c))}">` : '<span class="ph"></span>'}<div>
+    <h3>${esc(label(c))}</h3><p class="mute">${esc(setLine(c))} · ${VER[ver]}</p>
+    ${u == null ? `<p class="eq">No recent sales<small>So there's no market price for this version.</small></p>` :
+    `<p class="eq">US$${u.toFixed(2)} × ${DATA.rate.usdcad} = ${money(cad)}<small>TCGplayer market price × Bank of Canada rate (${DATA.rate.date}) = today's estimate</small></p>`}
+    ${o ? `<p class="eq" style="font-size:20px;margin-top:10px">${esc(v.name)} would pay ${o.each == null ? "nothing for it today" : money(o.each)}<small>${esc(o.why)}</small></p>` : ""}
+    ${big ? "" : `<p style="margin-top:8px">${versionsOf(c).filter(x => x !== ver).map(x => `<button class="link" data-ver="${x}">Show ${VER[x]}</button>`).join(" ")}</p>`}</div>`;
+}
+let pick = null;
+$("#cq").oninput = () => { const h = $("#cq").value.trim() ? search($("#cq").value.trim()).slice(0, 8) : []; $("#cl").hidden = !h.length; $("#cl").innerHTML = h.map(c => `<li data-id="${c.id}">${esc(label(c))} <span class="mute">· ${esc(c.s)} ${esc(c.no)}</span></li>`).join(""); };
+$("#cl").onmousedown = e => { const li = e.target.closest("li"); if (!li) return; e.preventDefault(); pick = card(+li.dataset.id); $("#cl").hidden = true; $("#cq").value = label(pick); out(versionsOf(pick)[0] || "N"); };
+function out(ver) { $("#cout").innerHTML = `<div class="math">${mathHTML(pick, ver)}</div>`; }
+$("#cout").onclick = e => { if (e.target.dataset.ver) out(e.target.dataset.ver); };
+</script></body></html>

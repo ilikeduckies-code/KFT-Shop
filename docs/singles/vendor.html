@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vendors | KFT Singles</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<style>
+.head{padding:48px 0 28px;display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap}
+.signin{max-width:460px;padding:60px 0 100px}
+.box{border:2px solid var(--g3);padding:18px;margin-bottom:16px;background:#fff}
+.box h3{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.box h3 small{font:400 14px Lato,sans-serif;text-transform:none;color:var(--mute)}
+.acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.thumb{width:34px;aspect-ratio:744/1039;border-radius:3px;object-fit:cover;background:#e9e6dc;display:block}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--cream);padding:12px;margin:12px 0;position:sticky;top:64px;z-index:5}
+.bar input,.bar select{width:auto}
+.bar .n{font:500 14px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
+.pay{display:flex;gap:4px}.pay select{width:auto}.pay input{width:80px}
+.drop{position:relative}.drop ul{position:absolute;left:0;right:0;top:100%;background:#fff;border:2px solid var(--g3);border-top:0;list-style:none;padding:0;z-index:6;max-height:360px;overflow:auto}
+.drop li{display:flex;gap:10px;align-items:center;padding:6px 10px;cursor:pointer;font-size:14px}
+.drop li[aria-selected=true],.drop li:hover{background:var(--cream)}
+.saved{font-size:13px;color:var(--g);min-width:60px}
+.rule{border:2px solid var(--g3);padding:14px;margin-bottom:12px;background:#fff;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start}
+.rule.off{opacity:.55}
+.rule .f{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px 12px}
+.rule .f label{margin:0 0 4px;font-size:11px}
+.rule .f input,.rule .f select{padding:6px 8px;border-width:1px}
+.multi{display:flex;flex-wrap:wrap;gap:4px}
+.multi label{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line);padding:3px 6px;font:12px Lato,sans-serif;text-transform:none;letter-spacing:0;margin:0;cursor:pointer}
+.multi input{width:auto}
+.order button{display:block;width:30px;height:28px;border:1px solid var(--g3);background:#fff;cursor:pointer;margin-bottom:4px}
+.pull td{font-size:14px}
+@media (max-width:700px){.rule{grid-template-columns:1fr}}
+</style></head><body>
+<main class="wrap" id="app"></main>
+<script src="config.js"></script><script src="app.js"></script>
+<script>
+chrome("vendor.html");
+let d = { requests: [], sells: [] }, me = null, tab = "requests", sel = new Set();
+const flash = t => { const s = $("#saved"); if (s) s.textContent = t; };
+// Settings, buy list and rules save together, half a second after the last change.
+const persist = () => { flash("Saving…"); clearTimeout(persist.t); persist.t = setTimeout(() => API.saveVendor(me).then(() => { flash("Saved"); setTimeout(() => flash(""), 1500); }, e => flash(oops(e))), 500); };
+// Order changes save right away; the screen only changes once the save worked.
+const act = (p, then) => { flash("Saving…"); p.then(() => { flash(""); then(); }, e => flash(oops(e))); };
+
+function signIn() {
+  $("#app").innerHTML = `<div class="signin"><div class="eye">Vendors</div><h1>Sign in</h1>
+    <p class="lead" style="font-size:17px">Kung Fu Tea adds vendors after meeting them. Enter the email we have on file and we'll send a one-time sign-in link.</p>
+    <form id="si"><label for="em">Email</label><input id="em" type="email" required><button class="btn" style="margin-top:14px">Send sign-in link</button></form>
+    ${LIVE ? "" : '<div class="warn" style="margin-top:22px">Preview: sign-in links aren\'t connected yet. <button class="link" id="demo">Open the J3Origins view</button></div>'}
+    <p class="note" style="margin-top:22px">Want to sell here? Email <a href="mailto:tai@kungfutea.ca">tai@kungfutea.ca</a> and come say hi at a game night.</p></div>`;
+  // Same message whether or not the email is a vendor's, so the form can't be used to find vendor emails.
+  const sent = () => $("#si").outerHTML = `<p class="ok">If that email belongs to a vendor, a link is on its way. It works once and expires in an hour.</p>`;
+  $("#si").onsubmit = e => { e.preventDefault(); API.sendLink($("#em").value.trim()).then(sent, err => /signups not allowed|not found|otp_disabled/i.test(err.message) ? sent() : alert(oops(err))); };
+  if (!LIVE) $("#demo").onclick = () => { DEMO.previewSignIn("j3"); start(); };
+}
+async function start() {
+  try {
+    me = await API.me();
+    if (!me) return signIn();
+    if (me.notVendor) { $("#app").innerHTML = `<div class="signin"><h1>Not a vendor yet</h1><p class="lead" style="font-size:17px">${esc(me.notVendor)} isn't linked to a vendor. Email <a href="mailto:tai@kungfutea.ca">tai@kungfutea.ca</a>.</p><button class="btn ghost" id="out">Sign out</button></div>`; $("#out").onclick = () => API.signOut().then(signIn); return; }
+    const [, all] = await Promise.all([loadCards(), API.myOrders(me.id)]);
+    d.requests = all.filter(o => o.kind === "request"); d.sells = all.filter(o => o.kind === "sell");
+    render();
+  } catch (e) { $("#app").innerHTML = `<p class="warn">${esc(oops(e))}</p>`; }
+}
+const TABS = [["requests", "Requests"], ["sells", "Buy offers"], ["buylist", "Buy list"], ["rules", "Buy rules"], ["terms", "Terms & settings"], ["history", "History"]];
+function render() {
+  const openR = d.requests.filter(r => r.vendorId === me.id && r.status === "open").length, openS = d.sells.filter(r => r.vendorId === me.id && r.status === "open").length;
+  $("#app").innerHTML = `<div class="head"><div><div class="eye">Vendor · ${esc(me.name)}</div><h1 style="margin-bottom:0">Your table</h1></div>
+    <div><span class="saved" id="saved" role="status"></span> <button class="btn ghost small" id="out">Sign out</button></div></div>
+    <div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${k === tab}">${t}${k === "requests" && openR ? ` (${openR})` : ""}${k === "sells" && openS ? ` (${openS})` : ""}</button>`).join("")}</div><div id="pane" style="padding-bottom:80px"></div>`;
+  $("#out").onclick = () => API.signOut().then(signIn);
+  $(".tabs").onclick = e => { const b = e.target.closest(".tab"); if (b) { tab = b.dataset.t; sel.clear(); render(); } };
+  ({ requests, sells, buylist, rules, terms, history })[tab]();
+}
+const thumb = c => c && c.img ? `<img class="thumb" src="${imgOf(c, 80)}" alt="">` : '<span class="thumb"></span>';
+const nameOf = id => id === "bulk" ? "Bulk cards (under $1 each)" : (card(id) ? label(card(id)) : "Card #" + id);
+
+/* ---- Requests: what to bring, then mark each one done ---- */
+function requests() {
+  const mine = d.requests.filter(r => r.vendorId === me.id && r.status === "open").sort((a, b) => a.event.localeCompare(b.event));
+  const events = [...new Set(mine.map(r => r.event))];
+  const pull = {}; mine.forEach(r => r.lines.forEach(l => { if (l.bring === false) return; const k = l.id + l.ver; (pull[k] = pull[k] || { id: l.id, ver: l.ver, qty: 0 }).qty += l.qty; }));
+  const pullRows = Object.values(pull).sort((a, b) => (card(a.id).s + card(a.id).no).localeCompare(card(b.id).s + card(b.id).no));
+  $("#pane").innerHTML = (mine.length ? `<h2>Pull list</h2><p class="note">Everything you're bringing${events.length ? " for " + events.join(", ") : ""}, sorted by set and number.</p>
+    <table class="pull"><thead><tr><th></th><th>Card</th><th>Version</th><th>Set · No.</th><th class="num">Qty</th><th class="num">Market each</th></tr></thead><tbody>${pullRows.map(p => { const c = card(p.id); return `<tr><td>${thumb(c)}</td><td>${esc(label(c))}</td><td>${VER[p.ver]}</td><td>${c.s} ${c.no}</td><td class="num">${p.qty}</td><td class="num">${cadOf(c, p.ver) == null ? "—" : money(cadOf(c, p.ver))}</td></tr>`; }).join("")}</tbody></table>
+    <h2 style="margin-top:40px">Requests</h2>` : `<p class="empty" style="padding:30px 0">No open requests. New ones land here and you get a ${me.notify === "email" ? "email" : "Discord message"}.</p>`) +
+    mine.map(r => { const tot = r.lines.reduce((n, l) => n + (l.bring === false ? 0 : (cadOf(card(l.id), l.ver) || 0) * l.qty), 0);
+      return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Pickup ${r.event}${r.otherDay ? " · asked for another day" : ""} · today ${money(tot)}</small></h3>
+      <table><tbody>${r.lines.map((l, i) => { const c = card(l.id); return `<tr><td style="width:30px"><input type="checkbox" data-i="${i}" ${l.bring === false ? "" : "checked"} aria-label="I'll bring this"></td><td>${thumb(c)}</td><td>${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">${l.qty} ×</td><td class="num">${cadOf(c, l.ver) == null ? "—" : money(cadOf(c, l.ver))}</td></tr>`; }).join("")}</tbody></table>
+      <p class="note">Untick cards you can't bring; the player sees it on their request page.</p>
+      <div class="acts"><button class="btn small" data-a="done">Completed</button><button class="btn ghost small" data-a="noshow">No-show</button></div></div>`; }).join("");
+  $("#pane").onclick = $("#pane").onchange = e => {
+    const box = e.target.closest(".box"); if (!box) return; const r = d.requests.find(x => x.code === box.dataset.code);
+    if (e.type === "change" && e.target.dataset.i != null) { const l = r.lines[e.target.dataset.i], b = e.target.checked; act(API.markLine(r.code, l.n, b), () => { l.bring = b; render(); }); }
+    const a = e.type === "click" && e.target.dataset.a; if (a) act(API.closeOrder(r.code, a), () => { r.status = a; r.closed = new Date().toISOString(); render(); });
+  };
+}
+/* ---- Buy offers from players ---- */
+function sells() {
+  const mine = d.sells.filter(r => r.vendorId === me.id && r.status === "open");
+  $("#pane").innerHTML = mine.length ? mine.map(r => { const tot = r.lines.reduce((n, l) => n + (l.est || 0) * l.qty, 0);
+    return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Bringing them ${r.event} · your offer ${money(tot)}</small></h3>
+    <table><tbody>${r.lines.map(l => `<tr><td>${thumb(card(l.id))}</td><td>${esc(nameOf(l.id))}<br><span class="mute">${esc(l.why)}</span></td><td class="num">${l.qty} ×</td><td class="num">${l.est == null ? "—" : money(l.est)}</td></tr>`).join("")}</tbody></table>
+    <p class="note">Prices were worked out when they sent this. Check condition and confirm the amount at the table.</p>
+    <div class="acts"><button class="btn small" data-a="done">Bought</button><button class="btn ghost small" data-a="noshow">Didn't come</button></div></div>`; }).join("")
+    : `<p class="empty" style="padding:30px 0">No buy offers yet. Players see your buy list and rules on the <a href="sell.html">sell page</a>.</p>`;
+  $("#pane").onclick = e => { const a = e.target.dataset.a, box = e.target.closest(".box"); if (!a || !box) return; const r = d.sells.find(x => x.code === box.dataset.code); act(API.closeOrder(r.code, a), () => { r.status = a; r.closed = new Date().toISOString(); render(); }); };
+}
+/* ---- Buy list: cards you want, with quick price edits ---- */
+const payPicker = (p, attr, allowDefault) => `<span class="pay"><select ${attr} data-k="type">${allowDefault ? `<option value="def" ${!p ? "selected" : ""}>List default</option>` : ""}<option value="pct" ${p && p.type === "pct" ? "selected" : ""}>% of market</option><option value="flat" ${p && p.type === "flat" ? "selected" : ""}>$ each</option></select><input ${attr} data-k="value" type="number" min="0" step="${p && p.type === "flat" ? "0.01" : "1"}" value="${p ? p.value : ""}" ${!p ? "disabled" : ""} aria-label="Amount"></span>`;
+function buylist() {
+  const L = me.buyList;
+  $("#pane").innerHTML = `<div class="row2" style="align-items:end;max-width:900px"><div><label>Add cards</label><div class="drop"><input id="add" placeholder="Search a card to add" autocomplete="off" role="combobox" aria-expanded="false"><ul id="addList" role="listbox" hidden></ul></div></div>
+      <div><label>List default (cards without their own price)</label>${payPicker(L.defaultPay, 'data-def="1"', false)}</div></div>
+    <details style="margin-top:10px"><summary class="link">Add many at once</summary><textarea id="many" style="margin-top:8px;min-height:90px" placeholder="Paste lines like “4 Ahri, Alluring” or a deck code"></textarea><button class="btn small" id="addMany" style="margin-top:6px">Add to buy list</button> <span class="note" id="manyMsg"></span></details>
+    <div class="bar"><span class="n" id="selN">0 selected</span><button class="chip" data-all>Select all</button>
+      <span class="pay"><select id="bType"><option value="pct">% of market</option><option value="flat">$ each</option></select><input id="bVal" type="number" min="0" placeholder="Amount" style="width:90px"></span><button class="btn small" id="bSet">Set price</button>
+      <button class="chip" data-nudge="-5">−5%</button><button class="chip" data-nudge="5">+5%</button><button class="chip" id="bDef">Use default</button><button class="chip" id="bDel">Remove</button></div>
+    <table id="bl"><thead><tr><th></th><th></th><th>Card</th><th>Version</th><th class="num">Market</th><th>You pay</th><th class="num">Each</th><th></th></tr></thead><tbody></tbody></table>
+    <p class="note" style="margin-top:12px">Buy list prices come before your <button class="link" data-goto="rules">buy rules</button>. Players see this list on the sell page.</p>`;
+  drawList();
+  // quick add
+  const inp = $("#add"), ul = $("#addList"); let hits = [], hi = 0;
+  const show = () => { ul.hidden = !hits.length; inp.setAttribute("aria-expanded", !!hits.length); ul.innerHTML = hits.map((c, i) => `<li role="option" data-id="${c.id}" aria-selected="${i === hi}">${thumb(c)}<span>${esc(label(c))}<br><span class="mute">${esc(setLine(c))}</span></span></li>`).join(""); };
+  inp.oninput = () => { hits = inp.value.trim() ? search(inp.value.trim()).slice(0, 8) : []; hi = 0; show(); };
+  inp.onkeydown = e => { if (e.key === "ArrowDown") { hi = Math.min(hi + 1, hits.length - 1); show(); e.preventDefault(); } if (e.key === "ArrowUp") { hi = Math.max(hi - 1, 0); show(); e.preventDefault(); } if (e.key === "Enter" && hits[hi]) { e.preventDefault(); addItem(hits[hi]); inp.value = ""; hits = []; show(); } if (e.key === "Escape") { hits = []; show(); } };
+  ul.onmousedown = e => { const li = e.target.closest("li"); if (li) { e.preventDefault(); addItem(card(+li.dataset.id)); inp.value = ""; hits = []; show(); inp.focus(); } };
+  $("#addMany").onclick = () => { let r; try { r = parseDeck($("#many").value, { skipRunes: false, side: true }); } catch (e) { $("#manyMsg").textContent = "Couldn't read that."; return; } r.lines.forEach(l => addItem(l.c, true)); persist(); drawList(); $("#manyMsg").textContent = `Added ${r.lines.length}` + (r.unknown.length ? `, couldn't match ${r.unknown.length}` : ""); };
+  // list default
+  $$("[data-def]").forEach(el => el.oninput = () => { const k = el.dataset.k; if (k === "type") L.defaultPay.type = el.value; else L.defaultPay.value = +el.value; persist(); drawList(); });
+  // bulk bar
+  $("#bSet").onclick = () => { const v = +$("#bVal").value; if (!$("#bVal").value || v < 0) return; eachSel(i => i.pay = { type: $("#bType").value, value: v }); };
+  $$("[data-nudge]").forEach(b => b.onclick = () => eachSel(i => { const p = i.pay || { ...L.defaultPay }; if (p.type === "pct") i.pay = { type: "pct", value: Math.max(0, p.value + +b.dataset.nudge) }; else i.pay = { type: "flat", value: Math.max(0, Math.round(p.value * (1 + b.dataset.nudge / 100) * 100) / 100) }; }));
+  $("#bDef").onclick = () => eachSel(i => i.pay = null);
+  $("#bDel").onclick = () => { L.items = L.items.filter(i => !sel.has(i)); sel.clear(); persist(); drawList(); };
+  $("[data-all]").onclick = () => { sel = sel.size === L.items.length ? new Set() : new Set(L.items); drawList(); };
+  $("[data-goto]").onclick = () => { tab = "rules"; render(); };
+}
+function addItem(c, quiet) { const L = me.buyList; if (!L.items.some(i => i.cardId === c.id)) L.items.unshift({ cardId: c.id, ver: versionsOf(c)[0] || "*", pay: null }); if (!quiet) { persist(); drawList(); } }
+function eachSel(fn) { if (!sel.size) { $("#selN").textContent = "Select cards first"; return; } sel.forEach(fn); persist(); drawList(); }
+function drawList() {
+  const L = me.buyList;
+  $("#selN").textContent = `${sel.size} selected`;
+  $("#bl tbody").innerHTML = L.items.length ? L.items.map((i, n) => { const c = card(i.cardId); if (!c) return ""; const ver = i.ver === "*" ? versionsOf(c)[0] : i.ver, mkt = cadOf(c, ver), each = applyPay(i.pay || L.defaultPay, mkt);
+    return `<tr data-n="${n}"><td><input type="checkbox" data-sel ${sel.has(i) ? "checked" : ""} aria-label="Select"></td><td>${thumb(c)}</td><td>${esc(label(c))}<br><span class="mute">${esc(c.s)} ${esc(c.no)}</span></td>
+      <td><select data-ver>${versionsOf(c).map(v => `<option value="${v}" ${i.ver === v ? "selected" : ""}>${VER[v]}</option>`).join("")}<option value="*" ${i.ver === "*" ? "selected" : ""}>Any</option></select></td>
+      <td class="num">${mkt == null ? "—" : money(mkt)}</td><td>${payPicker(i.pay, "data-row", true)}</td><td class="num"><b>${each == null ? "—" : money(each)}</b></td><td><button class="link" data-del aria-label="Remove">✕</button></td></tr>`; }).join("")
+    : `<tr><td colspan="8" class="empty">No cards yet. Search above to add the cards you want to buy.</td></tr>`;
+  $("#bl tbody").oninput = e => { const tr = e.target.closest("tr"); if (!tr || tr.dataset.n == null) return; const i = L.items[tr.dataset.n];
+    if (e.target.dataset.sel != null) { e.target.checked ? sel.add(i) : sel.delete(i); $("#selN").textContent = `${sel.size} selected`; return; }
+    if (e.target.dataset.ver != null) i.ver = e.target.value;
+    if (e.target.dataset.k === "type") i.pay = e.target.value === "def" ? null : { type: e.target.value, value: i.pay ? i.pay.value : L.defaultPay.value };
+    if (e.target.dataset.k === "value") { i.pay.value = +e.target.value; persist(); const ver = i.ver === "*" ? versionsOf(card(i.cardId))[0] : i.ver, each = applyPay(i.pay, cadOf(card(i.cardId), ver)); tr.querySelector("b").textContent = each == null ? "—" : money(each); return; } // keep focus while typing
+    persist(); drawList(); };
+  $("#bl tbody").onclick = e => { if (e.target.dataset.del == null) return; const tr = e.target.closest("tr"); sel.delete(L.items[tr.dataset.n]); L.items.splice(tr.dataset.n, 1); persist(); drawList(); };
+}
+/* ---- Buy rules: the community-made part ---- */
+const RAR = ["Common", "Uncommon", "Rare", "Epic", "Showcase", "Promo"];
+function rules() {
+  me.rules = me.rules || [];
+  const sets = Object.keys(DATA.sets).filter(k => DATA.cards.some(c => c.s === k));
+  $("#pane").innerHTML = `<p class="lead" style="font-size:17px;margin-bottom:18px">Rules price every card you haven't put on your buy list. The first rule that matches a card wins, so put the most specific ones on top.</p>
+    <div id="rl">${me.rules.map((r, n) => { const w = r.when || {}; return `<div class="rule ${r.on === false ? "off" : ""}" data-n="${n}">
+      <div class="order"><button data-mv="-1" aria-label="Move up">↑</button><button data-mv="1" aria-label="Move down">↓</button></div>
+      <div><div class="f">
+        <div><label>Name</label><input data-f="name" value="${esc(r.name)}"></div>
+        <div><label>Market from $</label><input data-f="minPrice" type="number" min="0" step="0.01" value="${w.minPrice ?? ""}" placeholder="Any"></div>
+        <div><label>Under $</label><input data-f="maxPrice" type="number" min="0" step="0.01" value="${w.maxPrice ?? ""}" placeholder="Any"></div>
+        <div><label>Min cards</label><input data-f="minQty" type="number" min="1" step="1" value="${r.minQty || 1}"></div>
+        <div><label>They pay</label>${payPicker(r.pay, "data-rp", false)}</div></div>
+        <div class="f" style="margin-top:10px;grid-template-columns:1fr"><div><label>Rarity (none ticked = all)</label><div class="multi">${RAR.map(x => `<label><input type="checkbox" data-m="rarities" value="${x}" ${(w.rarities || []).includes(x) ? "checked" : ""}>${x}</label>`).join("")}</div></div>
+        <div><label>Set (none ticked = all)</label><div class="multi">${sets.map(x => `<label><input type="checkbox" data-m="sets" value="${x}" ${(w.sets || []).includes(x) ? "checked" : ""}>${esc(DATA.sets[x])}</label>`).join("")}</div></div>
+        <div><label>Version (none ticked = both)</label><div class="multi">${["N", "F"].map(x => `<label><input type="checkbox" data-m="versions" value="${x}" ${(w.versions || []).includes(x) ? "checked" : ""}>${VER[x]}</label>`).join("")}</div></div></div></div>
+      <div><label class="check"><input type="checkbox" data-on ${r.on === false ? "" : "checked"}> On</label><button class="link" data-rm>Delete</button></div></div>`; }).join("") || '<p class="empty">No rules yet.</p>'}</div>
+    <div class="acts"><button class="btn small" id="addRule">Add rule</button><button class="btn ghost small" id="addBulkRule">Add bulk rule</button></div>
+    <h2 style="margin-top:44px">Try your rules</h2><p class="note">What you'd pay today for a few real cards at different prices.</p>
+    <table id="try"><thead><tr><th></th><th>Card</th><th class="num">Market</th><th>Rule used</th><th class="num">You'd pay</th></tr></thead><tbody></tbody></table>`;
+  drawTry();
+  const R = n => me.rules[n];
+  $("#rl").oninput = e => { const box = e.target.closest(".rule"); if (!box) return; const r = R(box.dataset.n), f = e.target.dataset.f; r.when = r.when || {};
+    if (f === "name") r.name = e.target.value;
+    else if (f === "minQty") r.minQty = Math.max(1, Math.floor(+e.target.value || 1));
+    else if (f) r.when[f] = e.target.value === "" ? undefined : +e.target.value;
+    if (e.target.dataset.m) r.when[e.target.dataset.m] = $$(`[data-m="${e.target.dataset.m}"]:checked`, box).map(x => x.value);
+    if (e.target.dataset.on != null) { r.on = e.target.checked; box.classList.toggle("off", !r.on); }
+    if (e.target.dataset.k === "type") r.pay.type = e.target.value;
+    if (e.target.dataset.k === "value") r.pay.value = +e.target.value;
+    persist(); drawTry(); };
+  $("#rl").onclick = e => { const box = e.target.closest(".rule"); if (!box) return; const n = +box.dataset.n;
+    if (e.target.dataset.mv) { const m = n + +e.target.dataset.mv; if (m < 0 || m >= me.rules.length) return; [me.rules[n], me.rules[m]] = [me.rules[m], me.rules[n]]; persist(); rules(); }
+    if (e.target.dataset.rm != null && confirm(`Delete the rule "${R(n).name}"?`)) { me.rules.splice(n, 1); persist(); rules(); } };
+  const id = () => "r" + Date.now().toString(36);
+  $("#addRule").onclick = () => { me.rules.push({ id: id(), name: "New rule", on: true, when: {}, minQty: 1, pay: { type: "pct", value: 50 } }); persist(); rules(); };
+  $("#addBulkRule").onclick = () => { me.rules.unshift({ id: id(), name: "Bulk", on: true, when: { maxPrice: 1 }, minQty: 500, pay: { type: "flat", value: 0.01 } }); persist(); rules(); };
+}
+function drawTry() {
+  // Real cards spread across price bands, plus a 500-card bulk pile.
+  const priced = DATA.cards.filter(c => c.img && cadOf(c, versionsOf(c)[0]) != null);
+  const near = t => priced.reduce((b, c) => Math.abs(cadOf(c, versionsOf(c)[0]) - t) < Math.abs(cadOf(b, versionsOf(b)[0]) - t) ? c : b);
+  const rows = [0.1, 1.5, 4, 12, 40].map(near).map(c => ({ c, ver: versionsOf(c)[0], qty: 1 })).concat([{ c: "bulk", ver: "N", qty: 500 }]);
+  $("#try tbody").innerHTML = rows.map(r => offers(me, [r])[0]).map(l => // each row on its own, so the bulk pile doesn't count toward other rows' minimums
+     `<tr><td>${l.c === "bulk" ? "" : thumb(l.c)}</td><td>${l.c === "bulk" ? "500 bulk cards" : esc(label(l.c))}</td><td class="num">${l.mkt == null ? "—" : money(l.mkt)}</td><td class="mute">${esc(l.why)}</td><td class="num"><b>${l.each == null ? "—" : money(l.each * l.qty)}</b></td></tr>`).join("");
+}
+/* ---- Terms and settings ---- */
+function terms() {
+  const T = me.terms;
+  $("#pane").innerHTML = `<div style="max-width:640px">
+    <label class="check" style="font-size:17px"><input type="checkbox" id="buying" ${me.buying ? "checked" : ""}> I'm buying cards right now</label>
+    <label for="pays">How you pay players</label><input id="pays" value="${esc(T.pays)}" placeholder="Cash, e-transfer, trade credit…">
+    <label for="cond">Condition you accept</label><input id="cond" value="${esc(T.condition)}">
+    <label for="tt">Your terms</label><textarea id="tt" rows="4">${esc(T.text)}</textarea>
+    <label for="blurb">About you (shown to players)</label><textarea id="blurb" rows="2">${esc(me.blurb || "")}</textarea>
+    <label for="notify">Tell me about new requests by</label><select id="notify"><option value="discord" ${me.notify === "discord" ? "selected" : ""}>Discord message</option><option value="email" ${me.notify === "email" ? "selected" : ""}>Email</option></select>
+    <p class="note" style="margin-top:20px">Your sign-in email and Discord name are set by Kung Fu Tea. Ask <a href="mailto:tai@kungfutea.ca">tai@kungfutea.ca</a> to change them.</p></div>`;
+  $("#pane").oninput = () => { me.buying = $("#buying").checked; T.pays = $("#pays").value; T.condition = $("#cond").value; T.text = $("#tt").value; me.blurb = $("#blurb").value; me.notify = $("#notify").value; persist(); };
+}
+/* ---- History ---- */
+function history() {
+  const done = d.requests.filter(r => r.vendorId === me.id && r.status !== "open").map(r => ({ ...r, kind: "Sold", val: r.lines.reduce((n, l) => n + (l.bring === false ? 0 : (l.est || 0) * l.qty), 0) }))
+    .concat(d.sells.filter(r => r.vendorId === me.id && r.status !== "open").map(r => ({ ...r, kind: "Bought", val: r.lines.reduce((n, l) => n + (l.est || 0) * l.qty, 0) })))
+    .sort((a, b) => (b.closed || "").localeCompare(a.closed || ""));
+  const sum = k => done.filter(r => r.kind === k && r.status === "done").reduce((n, r) => n + r.val, 0);
+  $("#pane").innerHTML = `<p class="lead" style="font-size:17px">Estimated values when each one was sent. Your final prices at the table aren't recorded here.</p>
+    <p style="margin:14px 0">Sold ${money(sum("Sold"))} · Bought ${money(sum("Bought"))}</p>
+    <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Est. value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
+}
+start();
+</script></body></html>

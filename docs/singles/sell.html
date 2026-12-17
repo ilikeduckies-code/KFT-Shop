@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sell Riftbound Cards in Calgary · Local Vendor Buy Prices | KFT Singles</title>
+<meta name="description" content="See what local Calgary vendors pay for Riftbound cards, including bulk, and sell them at game night at Kung Fu Tea Huntington.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<style>
+.head{padding:64px 0 44px}
+.vendors{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.vcard{border:2px solid var(--g3);background:#fff;padding:20px;cursor:pointer;text-align:left;font:inherit;color:inherit;transition:transform .16s var(--ease)}
+.vcard:active{transform:scale(.98)}
+.vcard[aria-pressed=true]{background:var(--g3);color:#fff}.vcard[aria-pressed=true] h3,.vcard[aria-pressed=true] .mute{color:#fff}
+.vcard ul{margin:10px 0 0;padding-left:18px;font-size:14px}
+.bulk{display:grid;grid-template-columns:1fr 140px auto;gap:10px;align-items:end;background:var(--cream);padding:16px;margin-top:14px}
+.bulk label{margin-top:0}
+.offer{font:500 13px Lato,sans-serif;color:var(--mute)}
+.wants .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+.cmp td,.cmp th{padding:6px 4px}
+@media (max-width:700px){.bulk{grid-template-columns:1fr}}
+</style></head><body>
+<main>
+<div class="wrap head">
+  <div class="eye">Sell cards · Kung Fu Tea Huntington</div>
+  <h1>Sell your cards<br>to local vendors</h1>
+  <p class="lead">Each vendor sets their own buy prices and terms. Pick a vendor, add your cards, and see what they'd pay before you bring them to game night.</p>
+</div>
+<section class="cream" style="padding:48px 0"><div class="wrap">
+  <h2 style="margin-bottom:16px">Who's buying</h2>
+  <div class="vendors" id="vendors"></div>
+</div></section>
+<section class="white"><div class="wrap">
+  <div class="split">
+    <div>
+      <div class="eye">Add your cards</div><h2>What are you selling?</h2>
+      <input id="q" placeholder="Card name, set or number" autocomplete="off" aria-label="Search cards">
+      <details class="paste" style="margin-top:12px;border:1px dashed var(--g3);padding:10px 14px"><summary style="cursor:pointer;font:500 14px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--g3)">Paste a list</summary>
+        <textarea id="deck" style="min-height:110px;margin-top:10px" placeholder="Lines like “2 Ahri, Alluring” or a deck code"></textarea>
+        <button class="btn small" id="addDeck" type="button" style="margin-top:8px">Add cards</button> <span class="note" id="deckMsg" role="status"></span></details>
+      <div class="bulk"><div><label for="bulkN">Bulk cards</label><p class="note">A pile of cards each worth under $1. The vendor counts them at the table.</p></div>
+        <input id="bulkN" type="number" min="0" step="50" placeholder="How many?"><button class="btn small" id="addBulk" type="button">Add bulk</button></div>
+      <p class="note" id="count" style="margin-top:14px"></p>
+      <div class="grid" id="grid"></div>
+      <div style="margin-top:16px"><button class="btn ghost small" id="more" hidden>Show more</button></div>
+    </div>
+    <aside class="panel">
+      <h3 id="toName">Your offer</h3>
+      <div id="lines"><p class="empty">Add cards to see what this vendor pays.</p></div>
+      <div class="total"><span>They'd pay</span><span id="total">$0.00</span></div>
+      <p class="note">Worked out from today's market price and this vendor's own rules. They check condition and confirm the final amount at the table. <a href="pricing.html#buying">How buy prices work</a></p>
+      <table class="cmp" id="cmp" hidden><thead><tr><th>Vendor</th><th class="num">Would pay</th></tr></thead><tbody></tbody></table>
+      <form id="send">
+        <label for="event">Bring them to</label><select id="event"></select>
+        <div class="row2"><div><label for="nick">Nickname</label><input id="nick" required maxlength="30"></div><div><label for="email">Email (optional)</label><input id="email" type="email"></div></div>
+        <button class="btn" style="width:100%;margin-top:14px">Send to vendor</button><p class="note" id="sendMsg" role="status"></p>
+      </form>
+    </aside>
+  </div>
+</div></section>
+<section class="cream wants"><div class="wrap"><div class="eye">On their buy list</div><h2 id="wantsH">Cards this vendor wants</h2><div class="grid" id="wants"></div></div></section>
+</main>
+<script src="config.js"></script><script src="app.js"></script>
+<script>
+chrome("sell.html");
+const d = { vendors: [] };
+let vendor = null, lines = [], results = [], shown = 0; // lines: [{c, ver, qty}]
+const ruleLine = r => { const w = r.when || {}, bits = [];
+  if (w.minPrice != null && w.maxPrice != null) bits.push(`cards ${money(w.minPrice)} to ${money(w.maxPrice)}`); else if (w.minPrice != null) bits.push(`cards ${money(w.minPrice)} and up`); else if (w.maxPrice != null) bits.push(`cards under ${money(w.maxPrice)}`);
+  if (w.rarities && w.rarities.length) bits.push(w.rarities.join("/")); if (w.sets && w.sets.length) bits.push(w.sets.join("/")); if (w.versions && w.versions.length) bits.push(w.versions.map(v => VER[v]).join("/"));
+  return `<b>${esc(r.name)}:</b> ${payText(r.pay)}${bits.length ? ", " + esc(bits.join(", ")) : ""}${r.minQty > 1 ? `, ${r.minQty}+ cards` : ""}`; };
+function vendorsHTML() {
+  $("#vendors").innerHTML = d.vendors.filter(v => v.buying).map(v => `<button class="vcard" data-id="${v.id}" aria-pressed="${v === vendor}"><h3>${esc(v.name)}</h3>
+    <p class="mute">${esc(v.terms.pays)} · ${esc(v.terms.condition)}</p><p style="margin-top:8px;font-size:14px">${esc(v.terms.text)}</p>
+    <ul>${v.buyList.items.length ? `<li><b>Buy list:</b> ${v.buyList.items.length} cards, from ${payText(v.buyList.defaultPay)}</li>` : ""}${(v.rules || []).filter(r => r.on !== false).map(r => `<li>${ruleLine(r)}</li>`).join("")}</ul></button>`).join("") || '<p class="empty">No vendors are buying right now.</p>';
+}
+$("#vendors").onclick = e => { const b = e.target.closest(".vcard"); if (!b) return; vendor = d.vendors.find(v => v.id === b.dataset.id); vendorsHTML(); draw(); wants(); redrawGrid(); };
+
+Promise.all([loadCards(), API.vendors()]).then(([, vs]) => {
+  d.vendors = vs; vendor = vs.find(v => v.buying) || vs[0];
+  if (!vendor) { $("#vendors").innerHTML = '<p class="empty">No vendors are buying right now.</p>'; return; }
+  vendorsHTML(); run(); draw(); wants();
+  $("#event").innerHTML = nextEvents().map(e => `<option value="${e.iso}">${fmtDate(e.date)}, ${e.time}</option>`).join("");
+});
+function run() { results = search($("#q").value.trim()); shown = 0; $("#grid").innerHTML = ""; more(); $("#count").textContent = `${results.length} cards`; }
+function tile(c) {
+  return `<div class="card" data-id="${c.id}">${faceHTML(c)}<div class="nm">${esc(c.n)}${c.v ? `<br><span class="meta">${esc(c.v)}</span>` : ""}</div><div class="meta">${esc(setLine(c))}</div>
+    <div class="vers">${versionsOf(c).map(v => { const o = offers(vendor, [{ c, ver: v, qty: 1 }])[0];
+      return `<button type="button" data-v="${v}" title="${esc(o.why)}">${VER[v]}<b>${o.each == null ? "—" : money(o.each)}</b></button>`; }).join("")}</div></div>`;
+}
+function more() { const next = results.slice(shown, shown + 36); shown += next.length; $("#grid").insertAdjacentHTML("beforeend", next.map(tile).join("")); $("#more").hidden = shown >= results.length; }
+function redrawGrid() { $("#grid").innerHTML = results.slice(0, shown).map(tile).join(""); }
+$("#more").onclick = more;
+let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(run, 120); };
+function addLine(c, ver, qty) { const l = lines.find(x => x.c === c && x.ver === ver); l ? l.qty += qty : lines.push({ c, ver, qty }); draw(); }
+$("#grid").onclick = e => { const b = e.target.closest(".vers button"); if (!b) return; addLine(card(+b.closest(".card").dataset.id), b.dataset.v, 1); };
+$("#addBulk").onclick = () => { const n = Math.floor(+$("#bulkN").value); if (n > 0) { const l = lines.find(x => x.c === "bulk"); l ? l.qty = n : lines.push({ c: "bulk", ver: "N", qty: n }); $("#bulkN").value = ""; draw(); } };
+$("#addDeck").onclick = () => {
+  let res; try { res = parseDeck($("#deck").value, { skipRunes: false, side: true }); } catch (e) { $("#deckMsg").textContent = "We couldn't read that. Paste one card per line instead."; return; }
+  res.lines.forEach(({ c, qty }) => addLine(c, versionsOf(c)[0] || "N", qty));
+  $("#deckMsg").textContent = `Added ${res.lines.length} cards` + (res.unknown.length ? `. Couldn't match: ${res.unknown.slice(0, 4).join(", ")}` : ".");
+};
+function draw() {
+  if (!DATA) return;
+  $("#toName").textContent = `Selling to ${vendor.name}`;
+  const o = offers(vendor, lines); let tot = 0;
+  $("#lines").innerHTML = o.length ? o.map((l, i) => { const sub = l.each == null ? null : l.each * l.qty; tot += sub || 0;
+    const nm = l.c === "bulk" ? "Bulk cards" : l.c.n, meta = l.c === "bulk" ? "Each under $1 · counted at the table" : `${l.c.v ? l.c.v + " · " : ""}${VER[l.ver]} · market ${l.mkt == null ? "none" : money(l.mkt)}`;
+    return `<div class="line">${l.c !== "bulk" && l.c.img ? `<img src="${imgOf(l.c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(nm)}</b><small>${esc(meta)}</small><small class="offer">${esc(l.why)}</small>
+      <span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One fewer">−</button>${l.qty}<button type="button" data-i="${i}" data-d="1" aria-label="One more">+</button></span></div>
+      <span class="r">${sub == null ? "—" : money(sub)}</span></div>`; }).join("") : '<p class="empty">Add cards to see what this vendor pays.</p>';
+  $("#total").textContent = money(tot);
+  // Compare every buying vendor on the same cards.
+  const vs = d.vendors.filter(v => v.buying);
+  $("#cmp").hidden = vs.length < 2 || !lines.length;
+  $("#cmp tbody").innerHTML = vs.map(v => `<tr><td>${esc(v.name)}</td><td class="num">${money(offers(v, lines).reduce((n, l) => n + (l.each || 0) * l.qty, 0))}</td></tr>`).join("");
+}
+$("#lines").onclick = e => { const b = e.target.closest("[data-d]"); if (!b) return; const l = lines[b.dataset.i]; l.qty += +b.dataset.d; if (l.qty < 1) lines.splice(b.dataset.i, 1); draw(); };
+function wants() {
+  $("#wantsH").textContent = `Cards ${vendor.name} wants`;
+  const items = vendor.buyList.items.map(i => ({ i, c: card(i.cardId) })).filter(x => x.c);
+  $("#wants").innerHTML = items.length ? items.map(({ i, c }) => { const ver = i.ver === "*" ? versionsOf(c)[0] : i.ver, o = offers(vendor, [{ c, ver, qty: 1 }])[0];
+    return `<div class="card">${faceHTML(c, 200)}<div class="nm">${esc(c.n)}</div><div class="meta">${VER[ver] || "Any"} · pays ${o.each == null ? "—" : money(o.each)}</div></div>`; }).join("") : '<p class="empty">This vendor hasn\'t listed specific cards. Their rules above still apply.</p>';
+}
+$("#send").onsubmit = async e => {
+  e.preventDefault(); if (!lines.length) { $("#sendMsg").textContent = "Add at least one card first."; return; }
+  const btn = $("#send").querySelector("button:last-of-type"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
+  let code;
+  try { code = await API.placeOrder("sell", { vendorId: vendor.id, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value,
+    lines: offers(vendor, lines).map(l => ({ id: l.c === "bulk" ? "bulk" : l.c.id, ver: l.ver, qty: l.qty, est: l.each, why: l.why })) }); }
+  catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
+  btn.disabled = false; $("#sendMsg").textContent = ""; lines = []; draw();
+  $("#send").insertAdjacentHTML("beforebegin", `<div class="ok"><div class="eye">Sent to ${esc(vendor.name)}</div><div class="code">${code}</div><p>Bring the cards to game night. <a href="status.html?code=${code}">Your offer page</a> shows any changes.</p></div>`);
+};
+</script></body></html>

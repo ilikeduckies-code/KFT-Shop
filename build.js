@@ -239,7 +239,7 @@ async function main() {
   for (const it of items) photos[it.slug] = await photoOf(it, images[it.key]);
   // Remove pages and photos of items no longer on the sheet.
   const games = Object.keys(GAME_PAGES).filter(g => items.some(it => inGame(it, g)));
-  const keep = new Set(items.map(i => i.slug).concat(games.map(g => GAME_PAGES[g].slug)));
+  const keep = new Set(items.map(i => i.slug).concat(games.map(g => GAME_PAGES[g].slug), ["singles"])); // singles/ is the card request site, built by singles-data.js
   if (games.some(g => items.some(it => it.slug === GAME_PAGES[g].slug))) throw new Error("a product slug clashes with a game page");
   for (const d of fs.readdirSync(OUT, { withFileTypes: true })) if (d.isDirectory() && d.name !== "img" && !keep.has(d.name)) fs.rmSync(path.join(OUT, d.name), { recursive: true });
   for (const f of fs.readdirSync(path.join(OUT, "img"))) if (!items.some(it => it.slug + ".jpg" === f)) fs.rmSync(path.join(OUT, "img", f));

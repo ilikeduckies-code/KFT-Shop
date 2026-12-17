@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Riftbound Singles in Calgary · Request Cards for Game Night | KFT Singles</title>
+<meta name="description" content="Request Riftbound singles from local Calgary vendors and pick them up at game night at Kung Fu Tea Huntington. Live market estimates in Canadian dollars.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<style>
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;min-height:calc(92vh - 64px);padding:40px 0 70px}
+.cta{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap}
+.fan{position:relative;height:500px}
+.fan img{position:absolute;width:44%;left:28%;top:7%;aspect-ratio:744/1039;border-radius:4.5%;box-shadow:0 18px 40px rgba(22,40,27,.28);transform-origin:50% 110%;transition:transform .8s var(--ease)}
+.fan.go img:nth-of-type(1){transform:rotate(-13deg) translateX(-34%)}
+.fan.go img:nth-of-type(2){transform:rotate(-1deg) translateY(-4%)}
+.fan.go img:nth-of-type(3){transform:rotate(12deg) translateX(34%)}
+@media (hover:hover){.fan.go img{transition:transform .8s var(--ease),translate .3s var(--ease)}.fan.go img:hover{translate:0 -16px}}
+.tag{position:absolute;right:0;bottom:2%;background:var(--night);color:var(--cream);padding:12px 16px;font:500 13px/1.3 Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;max-width:250px}
+.tag b{display:block;font-size:15px;letter-spacing:.02em;color:#fff;margin-top:4px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.step{border-top:3px solid var(--g);padding-top:16px}.step .n{font:700 42px Oswald,sans-serif;color:#c9d4c9;line-height:1}.step h3{margin:6px 0 8px}
+.tools{display:grid;grid-template-columns:1fr auto;gap:10px}
+details.paste{margin-top:12px;border:1px dashed var(--g3);padding:10px 14px}
+details.paste summary{cursor:pointer;font:500 14px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--g3)}
+details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
+.more{margin-top:18px}
+.night{position:relative;color:#fff;background:var(--night);overflow:hidden;padding:0}
+.night .photo{position:absolute;inset:0;background:url(img/jiufen.jpg) center 35%/cover;opacity:.55}
+.night .wrap{position:relative;padding-top:110px;padding-bottom:40px}
+.night h2{max-width:14ch}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);margin-top:40px;background:rgba(22,40,27,.88)}
+.facts div{padding:24px;border-right:1px solid #3a5a40}.facts div:last-child{border:0}.facts b{display:block;font:700 26px Oswald,sans-serif;text-transform:uppercase;margin-bottom:4px}
+.credit{position:relative;text-align:right;font-size:12px;color:#d7e0d7;padding:10px 28px 14px}
+.faq{max-width:820px}
+.faq details{border-bottom:1px solid var(--line);padding:14px 0}
+.faq summary{cursor:pointer;font:500 19px Oswald,sans-serif;text-transform:uppercase;color:var(--g3)}
+.faq p{margin-top:8px;max-width:60ch}
+.mbar{display:none}
+@media (max-width:900px){.tools{grid-template-columns:1fr}.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;justify-content:space-between;align-items:center;background:var(--g3);color:#fff;padding:14px 20px;font:500 15px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}.mbar[hidden]{display:none}footer{padding-bottom:110px}
+.hero{grid-template-columns:1fr;min-height:0}.fan{height:360px}.steps,.facts{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<main>
+<div class="wrap hero">
+  <div><div class="eye">Riftbound singles · Kung Fu Tea Huntington</div>
+  <h1>Ask for the cards.<br>Pick them up at game night.</h1>
+  <p class="lead">Search a card or paste your deck. A local vendor brings what they have to the next game night, and you pay them at the table.</p>
+  <div class="cta"><a class="btn" href="#find">Find cards</a><a class="btn ghost" href="sell.html">Sell your cards</a></div></div>
+  <div class="fan" id="fan"><div class="tag">Today's market estimate<b id="fanTag"></b></div></div>
+</div>
+
+<section class="cream" id="how"><div class="wrap">
+  <div class="eye">How it works</div><h2>Four steps, one table</h2>
+  <div class="steps">
+    <div class="step rv"><div class="n">01</div><h3>Pick the version</h3><p>Normal or foil, and the special arts. Each has its own price.</p></div>
+    <div class="step rv"><div class="n">02</div><h3>Or paste a deck</h3><p>A deck code or a text list adds every card at once.</p></div>
+    <div class="step rv"><div class="n">03</div><h3>A vendor fills it</h3><p>They pull what they have from their binders and mark it on your request.</p></div>
+    <div class="step rv"><div class="n">04</div><h3>Meet at game night</h3><p>Look the cards over, then pay the vendor directly.</p></div>
+  </div></div></section>
+
+<section class="white" id="find"><div class="wrap">
+  <div class="eye">Find cards</div><h2>Search Riftbound</h2>
+  <div class="split">
+    <div>
+      <div class="tools"><input id="q" placeholder="Card name, set or number, e.g. “Ahri” or “OGN-066”" autocomplete="off" aria-label="Search cards">
+        <select id="sort" aria-label="Sort"><option value="name">A to Z</option><option value="high">Price, high first</option><option value="low">Price, low first</option></select></div>
+      <div class="chips" id="sets"></div>
+      <details class="paste"><summary>Paste a deck code or list</summary>
+        <textarea id="deck" placeholder="Paste a deck code, or lines like “3 Ahri, Alluring”"></textarea>
+        <label class="check"><input type="checkbox" id="skipRunes" checked> Skip runes</label>
+        <label class="check"><input type="checkbox" id="withSide"> Include the sideboard</label>
+        <button class="btn small" id="addDeck" type="button">Add deck</button> <span class="note" id="deckMsg" role="status"></span>
+      </details>
+      <p class="note" id="count" style="margin-top:12px"></p>
+      <div class="grid" id="grid"></div>
+      <div class="more"><button class="btn ghost small" id="more" hidden>Show more</button></div>
+    </div>
+    <aside class="panel" id="panel" aria-label="Your request">
+      <h3>Your request</h3>
+      <div id="lines"><p class="empty">Tap a price to add a card.</p></div>
+      <div class="total"><span>Estimate</span><span id="total">$0.00</span></div>
+      <p class="note">Today's market estimate. It updates daily until pickup, and the vendor sets the final price at the table. <a href="pricing.html">How prices work</a></p>
+      <form id="send">
+        <label for="vendor">Vendor</label><select id="vendor"></select>
+        <label for="event">Pickup</label><select id="event"></select>
+        <p class="note" id="eventNote"></p>
+        <div id="big" class="warn" hidden>Over $100? You can ask the vendor for another day, still at Kung Fu Tea Huntington. <label class="check"><input type="checkbox" id="otherDay"> Ask for another day</label></div>
+        <div class="row2"><div><label for="nick">Nickname</label><input id="nick" required maxlength="30" autocomplete="nickname"></div>
+        <div><label for="email">Email (optional)</label><input id="email" type="email" autocomplete="email"></div></div>
+        <p class="note" style="margin-top:6px">With an email we send your estimate and updates. Vendors never see it.</p>
+        <button class="btn" style="width:100%;margin-top:14px" id="sendBtn">Send request</button>
+        <p class="note" id="sendMsg" role="status"></p>
+      </form>
+    </aside>
+  </div>
+</div></section>
+
+<section class="night" aria-labelledby="gn">
+  <div class="photo" role="img" aria-label="Red lanterns over the hills in Jiufen, Taiwan"></div>
+  <div class="wrap"><div class="eye">Pickup</div><h2 id="gn">Only at game nights</h2>
+  <p class="lead" style="color:#eef2ee">Every pickup happens at an event at Kung Fu Tea Huntington, so you can grab a drink, check your cards and play.</p>
+  <div class="facts"><div><b>Where</b>Kung Fu Tea Huntington, 564 64 Ave NE, Calgary</div><div><b>When</b>The next game night after your request. Requests made on a game night go to the one after.</div><div><b>Over $100</b>Ask the vendor for another day, still at Huntington.</div></div></div>
+  <p class="credit">Jiufen, Taiwan · photo by @beefjarkle</p>
+</section>
+
+<section class="cream"><div class="wrap faq">
+  <div class="eye">Questions</div><h2>Good to know</h2>
+  <details><summary>Is Kung Fu Tea selling these cards?</summary><p>No. Local vendors sell them. Kung Fu Tea Huntington is where you meet them, and this site passes your request along. We don't hold cards or take payment.</p></details>
+  <details><summary>How do I pay?</summary><p>In person, to the vendor, when you pick up your cards. Each vendor chooses which payment methods they take. Kung Fu Tea never asks for payment, deposits or card holds online. If someone does, it isn't us.</p></details>
+  <details><summary>Why is the price an estimate?</summary><p>Card prices change every day. The estimate uses that day's market price in Canadian dollars and keeps updating until your pickup. The vendor sets the final price when you meet. <a href="pricing.html">See exactly how prices work.</a></p></details>
+  <details><summary>Do I need an account?</summary><p>No. You give a nickname, and an email if you want your estimate and updates sent to you. Without an email, save your request page: it's the only way back to your request.</p></details>
+  <details><summary>What if the vendor doesn't have a card?</summary><p>The vendor marks what they can bring, and your request page shows it before pickup. You only pay for the cards you take.</p></details>
+  <details><summary>Can I sell my cards?</summary><p>Yes. Vendors post what they'll pay on the <a href="sell.html">sell page</a>, and you bring the cards to game night.</p></details>
+</div></section>
+</main>
+<a class="mbar" id="mbar" href="#panel" hidden><span id="mbarN"></span><span>View request →</span></a>
+<script src="config.js"></script><script src="app.js"></script>
+<script>
+chrome("index.html");
+const CART = "kftSingles.cart";
+let req = JSON.parse(localStorage.getItem(CART) || "[]"); // [{id, ver, qty}]
+let results = [], shown = 0, setF = "";
+const keepCart = () => localStorage.setItem(CART, JSON.stringify(req));
+
+loadCards().then(() => {
+  selfCheck();
+  // Hero fan: three real showcase cards between $5 and $60 today.
+  const pick = DATA.cards.filter(c => c.img && c.r === "Showcase" && !/signature/i.test(c.v) && cadOf(c, "F") >= 5 && cadOf(c, "F") <= 60).sort((a, b) => cadOf(b, "F") - cadOf(a, "F"));
+  const fan = $("#fan"), three = [pick[4], pick[0], pick[9]].filter(Boolean);
+  three.forEach(c => fan.insertAdjacentHTML("afterbegin", `<img src="${imgOf(c, 500)}" alt="${esc(label(c))}">`));
+  $("#fanTag").textContent = three.map(c => `${c.n.split(",")[0]} ${money(cadOf(c, "F"))}`).join(" · ");
+  requestAnimationFrame(() => requestAnimationFrame(() => fan.classList.add("go")));
+  // Set filter chips
+  $("#sets").innerHTML = [["", "All sets"], ...Object.entries(DATA.sets).filter(([k]) => DATA.cards.some(c => c.s === k))].map(([k, n]) => `<button class="chip" data-s="${k}" aria-pressed="${k === ""}">${esc(n)}</button>`).join("");
+  $("#sets").onclick = e => { const b = e.target.closest(".chip"); if (!b) return; setF = b.dataset.s; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x === b)); run(); };
+  run(); draw();
+  API.vendors().then(vs => $("#vendor").innerHTML = vs.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join("")).catch(e => $("#sendMsg").textContent = oops(e));
+  $("#event").innerHTML = nextEvents().map(e => `<option value="${e.iso}">${fmtDate(e.date)}, ${e.time}</option>`).join("");
+  $("#eventNote").textContent = `At ${PLACE}. Requests made on a game night go to the next one.`;
+}).catch(e => { $("#grid").innerHTML = `<p class="warn">Card list didn't load. Refresh to try again.</p>`; console.error(e); });
+
+function run() {
+  const q = $("#q").value.trim(), sort = $("#sort").value;
+  results = search(q, setF);
+  const top = c => Math.max(...versionsOf(c).map(v => cadOf(c, v) || 0), 0);
+  if (sort === "high") results.sort((a, b) => top(b) - top(a)); else if (sort === "low") results.sort((a, b) => top(a) - top(b));
+  shown = 0; $("#grid").innerHTML = ""; more();
+  $("#count").textContent = `${results.length} card${results.length === 1 ? "" : "s"}` + (q || setF ? "" : " in Riftbound") + ` · prices from ${DATA.prices.slice(0, 10)}`;
+}
+function more() {
+  const next = results.slice(shown, shown + 48); shown += next.length;
+  $("#grid").insertAdjacentHTML("beforeend", next.map(c => `<div class="card" data-id="${c.id}">${faceHTML(c)}
+    <div class="nm">${esc(c.n)}${c.v ? `<br><span class="meta">${esc(c.v)}</span>` : ""}</div><div class="meta">${esc(setLine(c))}</div>
+    <div class="vers">${versionsOf(c).map(v => { const p = cadOf(c, v); return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}">${VER[v]}<b>${p == null ? "No price" : money(p)}</b></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
+  $("#more").hidden = shown >= results.length;
+}
+$("#more").onclick = more;
+let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(run, 120); };
+$("#sort").onchange = run;
+$("#grid").onclick = e => {
+  const b = e.target.closest(".vers button"); if (!b) return;
+  const id = +b.closest(".card").dataset.id, ver = b.dataset.v, l = req.find(r => r.id === id && r.ver === ver);
+  l ? l.qty++ : req.push({ id, ver, qty: 1 }); b.classList.add("added"); keepCart(); draw();
+};
+function draw() {
+  if (!DATA) return;
+  let tot = 0;
+  $("#lines").innerHTML = req.length ? req.map((r, i) => { const c = card(r.id), p = cadOf(c, r.ver); tot += (p || 0) * r.qty;
+    return `<div class="line">${c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(c.n)}</b><small>${esc(c.v ? c.v + " · " : "")}${VER[r.ver]} · ${esc(c.s)} ${esc(c.no)}</small>
+      <span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One fewer">−</button>${r.qty}<button type="button" data-i="${i}" data-d="1" aria-label="One more">+</button></span></div>
+      <span class="r">${p == null ? "No price" : money(p * r.qty)}</span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card.</p>';
+  $("#total").textContent = money(tot);
+  $("#big").hidden = tot < 100;
+  const n = req.reduce((a, r) => a + r.qty, 0); $("#mbar").hidden = !n; $("#mbarN").textContent = `${n} card${n === 1 ? "" : "s"} · ${money(tot)}`;
+}
+$("#lines").onclick = e => {
+  if (e.target.id === "clear") { req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added")); return; }
+  const b = e.target.closest("[data-d]"); if (!b) return;
+  const r = req[b.dataset.i]; r.qty += +b.dataset.d; if (r.qty < 1) req.splice(b.dataset.i, 1); keepCart(); draw();
+};
+$("#addDeck").onclick = () => {
+  const msg = $("#deckMsg"); let res;
+  try { res = parseDeck($("#deck").value, { skipRunes: $("#skipRunes").checked, side: $("#withSide").checked }); }
+  catch (e) { msg.textContent = "We couldn't read that deck code. Paste the text list from your deck builder instead."; return; }
+  if (!res.lines.length) { msg.textContent = "No cards found. Check the list and try again."; return; }
+  res.lines.forEach(({ c, qty }) => { const ver = versionsOf(c).find(v => cadOf(c, v) != null) || "N", l = req.find(r => r.id === c.id && r.ver === ver); l ? l.qty += qty : req.push({ id: c.id, ver, qty }); });
+  keepCart(); draw();
+  msg.textContent = `Added ${res.lines.reduce((n, l) => n + l.qty, 0)} cards` + (res.skipped ? `, skipped ${res.skipped} rune card${res.skipped > 1 ? "s" : ""}` : "") + (res.unknown.length ? `. Couldn't match: ${res.unknown.slice(0, 4).join(", ")}${res.unknown.length > 4 ? "…" : ""}` : ".");
+};
+$("#send").onsubmit = async e => {
+  e.preventDefault();
+  if (!req.length) { $("#sendMsg").textContent = "Add at least one card first."; return; }
+  const btn = $("#send").querySelector("button:last-of-type"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
+  let code;
+  try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, otherDay: $("#otherDay").checked,
+    lines: req.map(r => ({ ...r, est: cadOf(card(r.id), r.ver) })) }); }
+  catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
+  btn.disabled = false; req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added"));
+  $("#send").insertAdjacentHTML("beforebegin", `<div class="ok"><div class="eye">Request sent</div><div class="code">${code}</div><p>Keep this code. <a href="status.html?code=${code}">Open your request page</a> to see what the vendor marks and to cancel.</p></div>`);
+  $("#sendMsg").textContent = "";
+};
+</script></body></html>

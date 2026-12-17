@@ -1,0 +1,280 @@
+// KFT Singles: shared code for every page (cards, prices, buy offers, deck parsing, storage).
+"use strict";
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const money = n => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
+const VER = { N: "Normal", F: "Foil" };
+
+/* ---------- Event nights ---------- */
+// PLACEHOLDER schedule until the real event list is wired in: Riftbound night every Friday 6:30 p.m. at Huntington.
+const EVENT_NIGHTS = [{ day: 5, time: "6:30 p.m.", h: 18, m: 30, name: "Riftbound game night" }];
+const PLACE = "Kung Fu Tea Huntington, 564 64 Ave NE, Calgary";
+// Next n event dates. Same-day cutoff: a request made on an event day goes to the following event.
+function nextEvents(n = 4, now = new Date()) {
+  const out = [], d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (let i = 1; out.length < n && i < 60; i++) {
+    const day = new Date(d); day.setDate(d.getDate() + i);
+    for (const e of EVENT_NIGHTS) if (day.getDay() === e.day) out.push({ ...e, date: day, iso: day.toISOString().slice(0, 10) });
+  }
+  return out;
+}
+const fmtDate = d => d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" });
+
+/* ---------- Cards and prices ---------- */
+let DATA = null, BYID = {};
+async function loadCards() {
+  if (DATA) return DATA;
+  const r = await fetch("data/riftbound.json");
+  if (!r.ok) throw new Error("card data " + r.status);
+  DATA = await r.json();
+  for (const c of DATA.cards) { BYID[c.id] = c; c._s = (c.n + " " + c.v + " " + c.s + " " + c.no + " " + (DATA.sets[c.s] || "")).toLowerCase(); }
+  return DATA;
+}
+const card = id => BYID[id];
+const versionsOf = c => ["N", "F"].filter(v => v in c.usd);
+// Market price in CAD: TCGplayer market price (USD) × Bank of Canada USD/CAD, rounded to the cent. null = no recent sales.
+function cadOf(c, ver) { const u = c && c.usd[ver]; return u == null ? null : Math.round(u * DATA.rate.usdcad * 100) / 100; }
+function priceMath(c, ver) { const u = c.usd[ver]; return u == null ? "No recent sales, so no market price" : `US$${u.toFixed(2)} × ${DATA.rate.usdcad} = ${money(cadOf(c, ver))}`; }
+const imgOf = (c, w = 300) => c && c.img ? `https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/${c.img}.png?accountingTag=RB&fm=webp&q=80&w=${w}` : null;
+const label = c => c.n + (c.v ? ` (${c.v})` : "");
+const setLine = c => `${DATA.sets[c.s] || c.s} · ${c.no} · ${c.r}`;
+const isRune = c => /rune/i.test(c.t);
+// Search: every word must appear. Cheaper printings and base art first.
+function search(q, set = "") {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  let list = DATA.cards.filter(c => (!set || c.s === set) && words.every(w => c._s.includes(w)));
+  return list.sort((a, b) => (a.v ? 1 : 0) - (b.v ? 1 : 0) || a.n.localeCompare(b.n) || a.no.localeCompare(b.no));
+}
+function faceHTML(c, w = 300) {
+  const u = imgOf(c, w);
+  return `<div class="face">${u ? `<img loading="lazy" src="${u}" alt="${esc(label(c))}">` : `<span class="noimg">${esc(label(c))}</span>`}</div>`;
+}
+
+/* ---------- Deck lists and deck codes ---------- */
+const MAIN_SETS = ["OGN", "SFD", "UNL", "VEN", "RAD", "OGS", "LGC"];
+// One name can have many printings: pick the plain one from a main set (what a deck builder means).
+function baseByName(name) {
+  const n = name.toLowerCase().trim();
+  const hits = DATA.cards.filter(c => c.n.toLowerCase() === n);
+  return hits.sort((a, b) => (a.v ? 1 : 0) - (b.v ? 1 : 0) || (MAIN_SETS.indexOf(a.s) + 1 || 99) - (MAIN_SETS.indexOf(b.s) + 1 || 99))[0] || null;
+}
+function byKey(k) { return DATA.cards.filter(c => c.k === k).sort((a, b) => (MAIN_SETS.includes(a.s) ? 0 : 1) - (MAIN_SETS.includes(b.s) ? 0 : 1))[0] || null; }
+/* Deck codes (format 1, versions 1-4). Riftatlas counts the chosen champion in the single-copy group total
+   but stores it in the champion slot, so a strict read fails; we retry with that count lowered by one. */
+const DC_SETS = ["OGN", "OGS", "ARC", "SFD", "UNL", "VEN", "RAD", "LGC"], DC_VARS = ["", "a", "s", "b"];
+function b32(s) { const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits = 0, val = 0; const out = [];
+  for (const ch of s) { val = ((val << 5) | A.indexOf(ch)) & 0xffff; bits += 5; if (bits >= 8) { out.push((val >> (bits - 8)) & 255); bits -= 8; } } return out; }
+function readDeckCode(code, quirk) {
+  const b = b32(code), ver = b[0] & 15; let p = 1;
+  if ((b[0] >> 4) !== 1 || ver < 1 || ver > 4) throw new Error("version");
+  const vi = () => { let r = 0, s = 0, x; do { if (p >= b.length) throw new Error("short"); x = b[p++]; r += (x & 127) * 2 ** s; s += 7; } while (x & 128); return r; };
+  const num = () => { let rune = 0; if (ver >= 4) rune = b[p++]; const n = vi(); return rune === 1 ? "R" + String(n).padStart(2, "0") : String(n).padStart(3, "0"); };
+  const ref = () => { const set = DC_SETS[b[p++]], v = DC_VARS[b[p++]]; if (!set || v == null) throw new Error("card"); return set + "-" + num() + v; };
+  const section = (max, isMain) => { const out = [];
+    for (let c = max; c >= 1; c--) { let groups = vi(); if (quirk && isMain && c === 1) groups--;
+      for (let g = 0; g < groups; g++) { const n = vi(), set = DC_SETS[b[p++]], v = DC_VARS[b[p++]]; if (!set || v == null) throw new Error("card");
+        for (let j = 0; j < n; j++) out.push({ code: set + "-" + num() + v, qty: c }); } }
+    return out; };
+  const deck = { main: section(12, true), side: ver >= 2 ? section(3, false) : [], champion: null };
+  if (ver >= 3 && b[p++] === 1) deck.champion = ref();
+  if (p < b.length - 1) throw new Error("leftover");
+  return deck;
+}
+function decodeDeckCode(code) { try { return readDeckCode(code, false); } catch (e) { return readDeckCode(code, true); } }
+// Returns { lines:[{c, qty}], unknown:[text], skipped:n }
+function parseDeck(text, { skipRunes = true, side = false } = {}) {
+  const t = text.trim(), lines = [], unknown = []; let skipped = 0;
+  const add = (c, qty, raw) => { if (!c) return unknown.push(raw); if (skipRunes && isRune(c)) { skipped++; return; } const l = lines.find(x => x.c === c); l ? l.qty += qty : lines.push({ c, qty }); };
+  if (/^[A-Z2-7]{16,}$/.test(t)) {
+    const d = decodeDeckCode(t); // throws on a bad code
+    d.main.forEach(l => add(byKey(l.code.toUpperCase()), l.qty, l.code));
+    if (d.champion) add(byKey(d.champion.toUpperCase()), 1, d.champion);
+    if (side) d.side.forEach(l => add(byKey(l.code.toUpperCase()), l.qty, l.code));
+    return { lines, unknown, skipped };
+  }
+  let inSide = false;
+  for (const raw of t.split(/\n/)) {
+    const s = raw.trim(); if (!s) continue;
+    if (/^(sideboard|side deck)/i.test(s)) { inSide = true; continue; }
+    if (/^[A-Za-z ]+:$/.test(s)) continue; // section headings like "Main Deck:"
+    if (inSide && !side) continue;
+    const m = s.match(/^(\d+)\s*x?\s+(.+)$/i); if (!m) { unknown.push(s); continue; }
+    const name = m[2].replace(/\s*\(.*\)\s*$/, "").trim(), codeM = m[2].match(/\b([A-Z]{2,3})-?(\d{3}[a-z]?)\b/);
+    add((codeM && byKey(codeM[1] + "-" + codeM[2].toUpperCase())) || baseByName(name), +m[1], s);
+  }
+  return { lines, unknown, skipped };
+}
+
+/* ---------- Vendor buy prices ---------- */
+// A vendor pays: (1) its buy list price for that exact card, else (2) the first of its rules that matches.
+// pay = { type: "pct", value: 60 } means 60% of the CAD market price; { type: "flat", value: 0.5 } means $0.50 each.
+function applyPay(pay, mkt) {
+  if (!pay) return null;
+  if (pay.type === "flat") return Math.round(pay.value * 100) / 100;
+  return mkt == null ? null : Math.round(mkt * pay.value) / 100;
+}
+const payText = p => p.type === "pct" ? `${p.value}% of market` : `${money(p.value)} each`;
+function ruleMatches(rule, c, ver, mkt) {
+  const w = rule.when || {};
+  if (c === "bulk") return w.maxPrice != null && w.maxPrice <= 1 && !(w.sets || []).length && !(w.rarities || []).length && rule.pay.type === "flat";
+  if (w.sets && w.sets.length && !w.sets.includes(c.s)) return false;
+  if (w.rarities && w.rarities.length && !w.rarities.includes(c.r)) return false;
+  if (w.versions && w.versions.length && !w.versions.includes(ver)) return false;
+  if (w.minPrice != null && (mkt == null || mkt < w.minPrice)) return false;
+  if (w.maxPrice != null && (mkt == null || mkt >= w.maxPrice)) return false;
+  return true;
+}
+// lines: [{c, ver, qty}] where c may be "bulk" (a counted pile of cards each under $1). Returns lines with offer info.
+function offers(vendor, lines) {
+  const inList = l => l.c !== "bulk" && vendor.buyList.items.find(i => i.cardId === l.c.id && (i.ver === l.ver || i.ver === "*"));
+  const rules = (vendor.rules || []).filter(r => r.on !== false);
+  // Minimum quantities count every card in this offer that the rule covers.
+  const count = rules.map(r => lines.reduce((n, l) => n + (!inList(l) && ruleMatches(r, l.c, l.ver, l.c === "bulk" ? null : cadOf(l.c, l.ver)) ? l.qty : 0), 0));
+  return lines.map(l => {
+    const mkt = l.c === "bulk" ? null : cadOf(l.c, l.ver), item = inList(l);
+    if (item) { const pay = item.pay || vendor.buyList.defaultPay, each = applyPay(pay, mkt);
+      return { ...l, mkt, each, why: each == null ? "On the buy list, but no market price to work from" : `Buy list: ${payText(pay)}` }; }
+    for (let i = 0; i < rules.length; i++) {
+      const r = rules[i];
+      if (!ruleMatches(r, l.c, l.ver, mkt)) continue;
+      if (count[i] < (r.minQty || 1)) continue;
+      const each = applyPay(r.pay, mkt);
+      if (each != null) return { ...l, mkt, each, why: `${r.name}: ${payText(r.pay)}${r.minQty > 1 ? `, ${r.minQty}+ cards` : ""}` };
+    }
+    const close = rules.find((r, i) => ruleMatches(r, l.c, l.ver, mkt) && count[i] < (r.minQty || 1));
+    return { ...l, mkt, each: null, why: close ? `${close.name} needs ${close.minQty}+ cards (you have ${count[rules.indexOf(close)]})` : "Not buying this card right now" };
+  });
+}
+
+/* ---------- Storage ----------
+   One API for every page. With config.js filled in it talks to Supabase (schema in kft-shop/singles/schema.sql);
+   without it, it runs as a preview that saves in this browser only. */
+const CFG = window.SINGLES_CONFIG || {};
+const LIVE = !!(CFG.url && CFG.anonKey);
+const SEED_VENDOR = () => ({
+  id: "j3", name: "J3Origins", blurb: "Riftbound singles every week. High-end binders (cards over about $5) at every game night.",
+  notify: "discord", buying: true,
+  terms: { text: "I check every card at the table. Near mint and lightly played only. Paid on the spot.", pays: "Cash or e-transfer", condition: "Near mint or lightly played" },
+  buyList: { defaultPay: { type: "pct", value: 55 }, items: [] },
+  rules: [
+    { id: "r1", name: "Bulk", on: true, when: { maxPrice: 1 }, minQty: 500, pay: { type: "flat", value: 0.01 } },
+    { id: "r2", name: "Cards $10 and up", on: true, when: { minPrice: 10 }, minQty: 1, pay: { type: "pct", value: 65 } },
+    { id: "r3", name: "Cards $2 to $10", on: true, when: { minPrice: 2, maxPrice: 10 }, minQty: 1, pay: { type: "pct", value: 50 } },
+  ],
+});
+const SEED = () => ({ vendors: [SEED_VENDOR()], orders: [] }); // kept for selfCheck
+function newCode(prefix) { const A = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; let s = ""; for (const n of crypto.getRandomValues(new Uint32Array(4))) s += A[n % A.length]; return prefix + "-" + s; }
+
+// Preview: everything in localStorage.
+const DEMO = (() => {
+  const KEY = "kftSingles.v2", SESS = "kftSingles.vendor";
+  const get = () => { try { return JSON.parse(localStorage.getItem(KEY)) || SEED(); } catch (e) { return SEED(); } };
+  const put = d => localStorage.setItem(KEY, JSON.stringify(d));
+  const byCode = (d, c) => d.orders.find(o => o.code === String(c).toUpperCase().trim());
+  return {
+    async vendors() { return get().vendors.filter(v => v.active !== false); },
+    async placeOrder(kind, o) { const d = get(), code = newCode(kind === "request" ? "RB" : "SL"); const v = d.vendors.find(x => x.id === o.vendorId);
+      d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, status: "open", created: new Date().toISOString(),
+        lines: o.lines.map((l, i) => ({ n: i + 1, id: l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, bring: true })) }); put(d); return code; },
+    async getOrder(c) { const o = byCode(get(), c); return o ? { ...o, hasEmail: !!o.email, email: undefined } : null; },
+    async cancel(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { o.status = "cancelled"; o.closed = new Date().toISOString(); put(d); } },
+    async forgetEmail(c) { const d = get(), o = byCode(d, c); if (o) { o.email = null; put(d); } },
+    async sendLink() { return { preview: true }; },
+    async me() { return get().vendors.find(v => v.id === sessionStorage.getItem(SESS)) || null; },
+    previewSignIn(id) { sessionStorage.setItem(SESS, id); },
+    async signOut() { sessionStorage.removeItem(SESS); },
+    async saveVendor(v) { const d = get(); d.vendors = d.vendors.map(x => x.id === v.id ? v : x); put(d); },
+    async myOrders(vid) { return get().orders.filter(o => o.vendorId === vid).map(o => ({ ...o, email: undefined })); },
+    async closeOrder(c, status) { const d = get(), o = byCode(d, c); o.status = status; o.closed = new Date().toISOString(); put(d); },
+    async markLine(c, n, bring) { const d = get(), o = byCode(d, c); o.lines.find(l => l.n === n).bring = bring; put(d); },
+  };
+})();
+
+// Live: Supabase. The anon key is public by design; row-level security decides what it can do.
+const SUPA = (() => {
+  let sb = null;
+  const client = async () => {
+    if (sb) return sb;
+    if (!window.supabase) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"; s.onload = ok; s.onerror = () => no(new Error("Couldn't load Supabase")); document.head.append(s); });
+    return sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, detectSessionInUrl: true } });
+  };
+  const must = ({ data, error }) => { if (error) throw error; return data; };
+  const num = x => x == null ? undefined : +x;
+  const toVendor = (v, items, rules) => ({ id: v.id, name: v.name, blurb: v.blurb, notify: v.notify, buying: v.buying,
+    terms: { text: v.terms_text, pays: v.terms_pays, condition: v.terms_condition },
+    buyList: { defaultPay: { type: v.default_pay_type, value: +v.default_pay_value }, items: items.filter(i => i.vendor_id === v.id).sort((a, b) => a.position - b.position).map(i => ({ cardId: i.card_id, ver: i.ver, pay: i.pay_type ? { type: i.pay_type, value: +i.pay_value } : null })) },
+    rules: rules.filter(r => r.vendor_id === v.id).sort((a, b) => a.position - b.position).map(r => ({ id: r.id, name: r.name, on: r.enabled, minQty: r.min_qty, pay: { type: r.pay_type, value: +r.pay_value },
+      when: { minPrice: num(r.min_price), maxPrice: num(r.max_price), sets: r.sets, rarities: r.rarities, versions: r.versions } })) });
+  const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, status: o.status, closed: o.closed_at, created: o.created_at,
+    lines: (o.order_lines || []).sort((a, b) => a.n - b.n).map(l => ({ n: l.n, id: l.card_id == null ? "bulk" : l.card_id, ver: l.ver, qty: l.qty, est: l.est == null ? null : +l.est, why: l.why, bring: l.bring })) });
+  let vid = null;
+  return {
+    async vendors() { const c = await client();
+      const [vs, items, rules] = await Promise.all([c.from("vendors_public").select("*"), c.from("buy_list_items").select("*"), c.from("buy_rules").select("*")]).then(r => r.map(must));
+      return vs.map(v => toVendor(v, items, rules)); },
+    async placeOrder(kind, o) { const c = await client();
+      return must(await c.rpc("place_order", { p_kind: kind, p_vendor: o.vendorId, p_nick: o.nickname, p_email: o.email || "", p_event: o.event, p_other_day: !!o.otherDay,
+        p_lines: o.lines.map(l => ({ id: l.id === "bulk" ? null : l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null })) })); },
+    async getOrder(code) { const c = await client(); const o = must(await c.rpc("get_order", { p_code: code })); if (!o) return null;
+      return { ...o, lines: (o.lines || []).map(l => ({ ...l, id: l.id == null ? "bulk" : l.id, est: l.est == null ? null : +l.est })) }; },
+    async cancel(code) { must(await (await client()).rpc("cancel_order", { p_code: code })); },
+    async forgetEmail(code) { must(await (await client()).rpc("forget_email", { p_code: code })); },
+    async sendLink(email) { const c = await client();
+      // shouldCreateUser:false: only people Kung Fu Tea already added can sign in.
+      must(await c.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } })); return {}; },
+    async me() { const c = await client(); const { data: { session } } = await c.auth.getSession(); if (!session) return null;
+      const m = must(await c.from("vendor_members").select("vendor_id").eq("user_id", session.user.id)); if (!m.length) return { notVendor: session.user.email };
+      vid = m[0].vendor_id;
+      const [v, items, rules] = await Promise.all([c.from("vendors").select("id,name,blurb,notify,buying,terms_text,terms_pays,terms_condition,default_pay_type,default_pay_value").eq("id", vid).single(),
+        c.from("buy_list_items").select("*").eq("vendor_id", vid), c.from("buy_rules").select("*").eq("vendor_id", vid)]).then(r => r.map(must));
+      return toVendor(v, items, rules); },
+    async signOut() { await (await client()).auth.signOut({ scope: "local" }); },
+    async signOutEverywhere() { await (await client()).auth.signOut({ scope: "global" }); },
+    async saveVendor(v) { const c = await client();
+      must(await c.from("vendors").update({ blurb: v.blurb || "", notify: v.notify, buying: !!v.buying, terms_text: v.terms.text, terms_pays: v.terms.pays, terms_condition: v.terms.condition,
+        default_pay_type: v.buyList.defaultPay.type, default_pay_value: v.buyList.defaultPay.value || 0 }).eq("id", v.id));
+      must(await c.rpc("save_buy_list", { p_vendor: v.id, p_items: v.buyList.items.map((i, n) => ({ card_id: i.cardId, ver: i.ver, pay_type: i.pay ? i.pay.type : null, pay_value: i.pay ? i.pay.value : null, position: n })) }));
+      must(await c.rpc("save_rules", { p_vendor: v.id, p_rules: v.rules.map((r, n) => ({ id: r.id, position: n, name: r.name || "Rule", enabled: r.on !== false, min_price: r.when.minPrice ?? null, max_price: r.when.maxPrice ?? null,
+        sets: r.when.sets || [], rarities: r.when.rarities || [], versions: r.when.versions || [], min_qty: r.minQty || 1, pay_type: r.pay.type, pay_value: r.pay.value || 0 })) })); },
+    async myOrders(id) { const c = await client(); return must(await c.from("orders").select("*, order_lines(*)").eq("vendor_id", id).order("created_at", { ascending: false }).limit(500)).map(orderOut); },
+    async closeOrder(code, status) { must(await (await client()).from("orders").update({ status, closed_at: new Date().toISOString() }).eq("code", code)); },
+    async markLine(code, n, bring) { must(await (await client()).from("order_lines").update({ bring }).eq("code", code).eq("n", n)); },
+  };
+})();
+const API = LIVE ? SUPA : DEMO;
+// Plain-language message for a failed call.
+const oops = e => (console.error(e), "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
+
+/* ---------- Shared header and footer ---------- */
+function chrome(active) {
+  const links = [["index.html", "Request cards"], ["sell.html", "Sell cards"], ["pricing.html", "How prices work"], ["vendor.html", "Vendors"]];
+  document.body.insertAdjacentHTML("afterbegin", `<header class="top"><div class="wrap"><a class="logo" href="index.html">KFT <span>Singles</span></a>
+    <nav class="nav">${links.map(([h, t]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
+    <a class="btn small" href="index.html#find">Find cards</a></div></header>${LIVE ? "" : '<div class="warn" style="margin:0;text-align:center">Preview: nothing here is sent anywhere yet. It saves only in this browser.</div>'}`);
+  document.body.insertAdjacentHTML("beforeend", `<footer><div class="wrap cols">
+    <div><h3>KFT Singles</h3><p>Trading cards at Kung Fu Tea Huntington. Local vendors list and sell these singles; Kung Fu Tea introduces you and hosts the meetup. We don't sell these cards, hold them or take payment.</p>
+    <p class="mute" style="color:#9aa89d;margin-top:10px">Card images and names © Riot Games. Riftbound is a trademark of Riot Games. This site isn't made or endorsed by Riot Games.</p></div>
+    <div><h3>Pages</h3>${links.map(([h, t]) => `<a href="${h}">${t}</a>`).join("<br>")}<br><a href="privacy.html">Privacy</a></div>
+    <div><h3>Pickup</h3><p>${PLACE}</p><p>Questions: <a href="mailto:tai@kungfutea.ca">tai@kungfutea.ca</a></p></div></div></footer>`);
+  const io = new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); o.unobserve(e.target); } }), { threshold: .15 });
+  $$(".rv").forEach((el, i) => { el.style.transitionDelay = [0, 60, 110, 150][i % 4] + "ms"; io.observe(el); });
+}
+
+/* ---------- Self-check (runs once per page load, console only) ---------- */
+function selfCheck() {
+  const fake = { id: 1, s: "RAD", r: "Rare", usd: { N: 10 } }, cheap = { id: 2, s: "OGN", r: "Common", usd: { N: 0.1 } };
+  const keep = DATA; DATA = { rate: { usdcad: 1.5 }, cards: [] };
+  try {
+    const v = SEED().vendors[0];
+    console.assert(cadOf(fake, "N") === 15, "cad");
+    const o = offers(v, [{ c: fake, ver: "N", qty: 1 }, { c: cheap, ver: "N", qty: 10 }]);
+    console.assert(o[0].each === 9.75 && /\$10 and up/.test(o[0].why), "rule pct", o[0]);
+    console.assert(o[1].each === null && /needs 500/.test(o[1].why), "bulk min qty", o[1]);
+    const o2 = offers(v, [{ c: "bulk", ver: "N", qty: 500 }]);
+    console.assert(o2[0].each === 0.01, "bulk line", o2[0]);
+    v.buyList.items.push({ cardId: 1, ver: "N", pay: { type: "flat", value: 4 } });
+    console.assert(offers(v, [{ c: fake, ver: "N", qty: 1 }])[0].each === 4, "buy list flat wins");
+    const d = decodeDeckCode("CMAAAAAAAAAACAQAAB7KMAIAAABACBAAQAAQCBIAKYCQCAAAY4AQCAYASEAQEBAAO2IQCAYFABRWQ4YHAYAEMUK7MRUWU4YFAIAABRIBSYBACAYARMAQCBIATYAQKBQALJTZSAM2AGOQCAIBAYAGKAQBAQAIWAICAUAFK2YBAECQAZQBAQAI2AI");
+    console.assert(d.champion === "UNL-141" && d.side.length === 5, "deck code", d);
+  } finally { DATA = keep; }
+}
