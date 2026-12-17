@@ -328,7 +328,7 @@ function chrome(active) {
     <div><h3>KFT Singles</h3><p>Trading cards at Kung Fu Tea Huntington. Local vendors list and sell these singles; Kung Fu Tea introduces you and hosts the meetup. We don't sell these cards, hold them or take payment.</p>
     <p class="mute" style="color:#9aa89d;margin-top:10px">Card images and names © Riot Games. Riftbound is a trademark of Riot Games. This site isn't made or endorsed by Riot Games.</p></div>
     <div><h3>Pages</h3>${links.map(([h, t]) => `<a href="${h}">${t}</a>`).join("<br>")}<br><a href="privacy.html">Privacy</a></div>
-    <div><h3>Pickup</h3><p>${PLACE}</p><p>Questions: <a href="mailto:tai@kungfutea.ca">tai@kungfutea.ca</a></p></div></div></footer>`);
+    <div><h3>Pickup</h3><p>${PLACE}</p><p>Questions: <a href="mailto:kftchshop@gmail.com">kftchshop@gmail.com</a></p></div></div></footer>`);
   const io = new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); o.unobserve(e.target); } }), { threshold: .15 });
   $$(".rv").forEach((el, i) => { el.style.transitionDelay = [0, 60, 110, 150][i % 4] + "ms"; io.observe(el); });
 }

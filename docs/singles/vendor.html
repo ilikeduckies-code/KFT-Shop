@@ -49,7 +49,7 @@ function signIn() {
     <p class="lead" style="font-size:17px">Kung Fu Tea adds vendors after meeting them. Enter the email we have on file and we'll send a one-time sign-in link.</p>
     <form id="si"><label for="em">Email</label><input id="em" type="email" required><button class="btn" style="margin-top:14px">Send sign-in link</button></form>
     ${LIVE ? "" : '<div class="warn" style="margin-top:22px">Preview: sign-in links aren\'t connected yet. <button class="link" id="demo">Open the J3Origins view</button></div>'}
-    <p class="note" style="margin-top:22px">Want to sell here? Email <a href="mailto:tai@kungfutea.ca">tai@kungfutea.ca</a> and come say hi at a game night.</p></div>`;
+    <p class="note" style="margin-top:22px">Want to sell here? Email <a href="mailto:kftchshop@gmail.com">kftchshop@gmail.com</a> and come say hi at a game night.</p></div>`;
   // Same message whether or not the email is a vendor's, so the form can't be used to find vendor emails.
   const sent = () => $("#si").outerHTML = `<p class="ok">If that email belongs to a vendor, a link is on its way. It works once and expires in an hour.</p>`;
   $("#si").onsubmit = e => { e.preventDefault(); API.sendLink($("#em").value.trim()).then(sent, err => /signups not allowed|not found|otp_disabled/i.test(err.message) ? sent() : alert(oops(err))); };
@@ -59,7 +59,7 @@ async function start() {
   try {
     me = await API.me();
     if (!me) return signIn();
-    if (me.notVendor) { $("#app").innerHTML = `<div class="signin"><h1>Not a vendor yet</h1><p class="lead" style="font-size:17px">${esc(me.notVendor)} isn't linked to a vendor. Email <a href="mailto:tai@kungfutea.ca">tai@kungfutea.ca</a>.</p><button class="btn ghost" id="out">Sign out</button></div>`; $("#out").onclick = () => API.signOut().then(signIn); return; }
+    if (me.notVendor) { $("#app").innerHTML = `<div class="signin"><h1>Not a vendor yet</h1><p class="lead" style="font-size:17px">${esc(me.notVendor)} isn't linked to a vendor. Email <a href="mailto:kftchshop@gmail.com">kftchshop@gmail.com</a>.</p><button class="btn ghost" id="out">Sign out</button></div>`; $("#out").onclick = () => API.signOut().then(signIn); return; }
     const [, all] = await Promise.all([loadCards(), API.myOrders(me.id)]);
     d.requests = all.filter(o => o.kind === "request"); d.sells = all.filter(o => o.kind === "sell");
     render();
@@ -214,7 +214,7 @@ function terms() {
     <label for="tt">Your terms</label><textarea id="tt" rows="4">${esc(T.text)}</textarea>
     <label for="blurb">About you (shown to players)</label><textarea id="blurb" rows="2">${esc(me.blurb || "")}</textarea>
     <label for="notify">Tell me about new requests by</label><select id="notify"><option value="discord" ${me.notify === "discord" ? "selected" : ""}>Discord message</option><option value="email" ${me.notify === "email" ? "selected" : ""}>Email</option></select>
-    <p class="note" style="margin-top:20px">Your sign-in email and Discord name are set by Kung Fu Tea. Ask <a href="mailto:tai@kungfutea.ca">tai@kungfutea.ca</a> to change them.</p></div>`;
+    <p class="note" style="margin-top:20px">Your sign-in email and Discord name are set by Kung Fu Tea. Ask <a href="mailto:kftchshop@gmail.com">kftchshop@gmail.com</a> to change them.</p></div>`;
   $("#pane").oninput = () => { me.buying = $("#buying").checked; T.pays = $("#pays").value; T.condition = $("#cond").value; T.text = $("#tt").value; me.blurb = $("#blurb").value; me.notify = $("#notify").value; persist(); };
 }
 /* ---- History ---- */
