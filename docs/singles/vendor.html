@@ -298,9 +298,15 @@ function terms() {
     <label for="cond">Condition you accept</label><input id="cond" value="${esc(T.condition)}">
     <label for="tt">Your terms</label><textarea id="tt" rows="4">${esc(T.text)}</textarea>
     <label for="blurb">About you (shown to players)</label><textarea id="blurb" rows="2">${esc(me.blurb || "")}</textarea>
+    <fieldset class="notify"><legend>Your socials (shown to players)</legend><div class="row2">${SOCIALS.map(([k, t, base]) => `<div><label for="so-${k}">${t}</label><input id="so-${k}" data-social="${k}" value="${esc((me.socials || {})[k] || "")}" placeholder="${base ? "@yourname or a link" : "yoursite.ca"}" autocomplete="off"></div>`).join("")}</div>
+      <p class="note" id="soMsg">Type a handle like @yourname or paste a link.</p></fieldset>
     <fieldset class="notify"><legend>Tell me about new requests by</legend>${[["discord", "Discord message"], ["email", "Email (coming soon)", true]].map(([k, t, off]) => `<label class="chk"${off ? ' style="opacity:.5;cursor:default"' : ""}><input type="checkbox" name="notify" value="${k}" ${off ? "disabled" : ""} ${!off && [].concat(me.notify || []).includes(k) ? "checked" : ""}> ${t}</label>`).join("")}</fieldset>
     <p class="note" style="margin-top:20px">Your sign-in email and Discord name are set by Kung Fu Tea. Ask <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a> to change them.</p></div>`;
-  $("#pane").oninput = () => { me.buying = $("#buying").checked; T.pays = $("#pays").value; T.condition = $("#cond").value; T.text = $("#tt").value; me.blurb = $("#blurb").value; me.notify = $$("input[name=notify]:checked").map(x => x.value); persist(); };
+  $("#pane").oninput = () => { me.buying = $("#buying").checked; T.pays = $("#pays").value; T.condition = $("#cond").value; T.text = $("#tt").value; me.blurb = $("#blurb").value; me.notify = $$("input[name=notify]:checked").map(x => x.value);
+    const bad = []; me.socials = {}; $$("[data-social]").forEach(i => { const u = socialURL(i.dataset.social, i.value); if (u) me.socials[i.dataset.social] = u; else if (i.value.trim()) bad.push(i.previousElementSibling.textContent); });
+    $("#soMsg").textContent = bad.length ? `Not saved, check the link: ${bad.join(", ")}` : "Type a handle like @yourname or paste a link."; persist(); };
+  // Show the full link once they leave the box, so they can see where it goes.
+  $("#pane").addEventListener("focusout", e => { const k = e.target.dataset.social; if (k && me.socials[k]) e.target.value = me.socials[k]; });
 }
 /* ---- History ---- */
 function history() {

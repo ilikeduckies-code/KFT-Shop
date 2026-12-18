@@ -12,6 +12,7 @@
 .vcard:active{transform:scale(.98)}
 .vcard[aria-pressed=true]{background:var(--g3);color:#fff}.vcard[aria-pressed=true] h3,.vcard[aria-pressed=true] .mute{color:#fff}
 .vcard ul{margin:10px 0 0;padding-left:18px;font-size:14px}
+.vbox{display:flex;flex-direction:column}.vbox .vcard{flex:1}
 .bulk{display:grid;grid-template-columns:1fr 140px auto;gap:10px;align-items:end;background:var(--cream);padding:16px;margin-top:14px}
 .bulk label{margin-top:0}
 .offer{font:500 13px Lato,sans-serif;color:var(--mute)}
@@ -70,9 +71,9 @@ const ruleLine = r => { const w = r.when || {}, bits = [];
   if (w.rarities && w.rarities.length) bits.push(w.rarities.join("/")); if (w.sets && w.sets.length) bits.push(w.sets.join("/")); if (w.versions && w.versions.length) bits.push(w.versions.map(v => VER[v]).join("/"));
   return `<b>${esc(r.name)}:</b> ${payText(r.pay)}${bits.length ? ", " + esc(bits.join(", ")) : ""}${r.minQty > 1 ? `, ${r.minQty}+ cards` : ""}`; };
 function vendorsHTML() {
-  $("#vendors").innerHTML = d.vendors.filter(v => v.buying).map(v => `<button class="vcard" data-id="${v.id}" aria-pressed="${v === vendor}"><h3>${esc(v.name)}</h3>
+  $("#vendors").innerHTML = d.vendors.filter(v => v.buying).map(v => `<div class="vbox"><button class="vcard" data-id="${v.id}" aria-pressed="${v === vendor}"><h3>${esc(v.name)}</h3>
     <p class="mute">${esc(v.terms.pays)} · ${esc(v.terms.condition)}</p><p style="margin-top:8px;font-size:14px">${esc(v.terms.text)}</p>
-    <ul>${v.buyList.items.length ? `<li><b>Buy list:</b> ${v.buyList.items.length} cards, from ${payText(v.buyList.defaultPay)}</li>` : ""}${(v.rules || []).filter(r => r.on !== false).map(r => `<li>${ruleLine(r)}</li>`).join("")}</ul></button>`).join("") || '<p class="empty">No vendors are buying right now.</p>';
+    <ul>${v.buyList.items.length ? `<li><b>Buy list:</b> ${v.buyList.items.length} cards, from ${payText(v.buyList.defaultPay)}</li>` : ""}${(v.rules || []).filter(r => r.on !== false).map(r => `<li>${ruleLine(r)}</li>`).join("")}</ul></button>${socialsHTML(v)}</div>`).join("") || '<p class="empty">No vendors are buying right now.</p>';
 }
 $("#vendors").onclick = e => { const b = e.target.closest(".vcard"); if (!b) return; vendor = d.vendors.find(v => v.id === b.dataset.id); vendorsHTML(); draw(); wants(); redrawGrid(); };
 

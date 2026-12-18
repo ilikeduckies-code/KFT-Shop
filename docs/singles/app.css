@@ -140,6 +140,8 @@ a.mine{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 0;bo
 .keepnote{border-left:3px solid var(--g);padding-left:10px}
 .closeout{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:14px}.closeout label{margin:0;flex:0 1 180px}.closeout input{width:100%}
 .box label.chk{margin:10px 0 0;justify-content:flex-start}label.chk input{width:auto;flex:none;margin:0}
+.socials{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.socials a{display:grid;place-items:center;width:36px;height:36px;color:var(--g3);transition:color .2s,transform .16s var(--ease)}.socials a:active{transform:scale(.92)}.socials svg{width:20px;height:20px;fill:currentColor}
+@media (hover:hover){.socials a:hover{color:var(--ember)}}
 fieldset.notify{border:0;padding:0;margin:18px 0 0}fieldset.notify legend{font:500 13px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px}
 label.chk{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:400 15px Lato,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
 .rv{opacity:0;transform:translateY(14px);transition:opacity .6s var(--ease),transform .6s var(--ease)}.rv.in{opacity:1;transform:none}
