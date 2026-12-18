@@ -23,7 +23,7 @@
 <div class="wrap head">
   <div class="eye">Sell cards · Kung Fu Tea Huntington</div>
   <h1>Sell your cards<br>to local vendors</h1>
-  <p class="lead">Each vendor sets their own buy prices and terms. Pick a vendor, add your cards, and see what they'd pay before you bring them to game night.</p>
+  <p class="lead">Each vendor sets their own buy prices and terms. Pick a vendor, add your cards, and see an estimate of what they'd pay before you bring them to game night.</p>
 </div>
 <section class="cream" style="padding:48px 0"><div class="wrap">
   <h2 style="margin-bottom:16px">Who's buying</h2>
@@ -46,9 +46,9 @@
     <aside class="panel">
       <h3 id="toName">Your offer</h3>
       <div id="lines"><p class="empty">Add cards to see what this vendor pays.</p></div>
-      <div class="total"><span>They'd pay</span><span id="total">$0.00</span></div>
-      <p class="note">Worked out from today's market price and this vendor's own rules. They check condition and confirm the final amount at the table. <a href="pricing.html#buying">How buy prices work</a></p>
-      <table class="cmp" id="cmp" hidden><thead><tr><th>Vendor</th><th class="num">Would pay</th></tr></thead><tbody></tbody></table>
+      <div class="total"><span id="totLbl">Estimated pay</span><span id="total">$0.00</span></div>
+      <p class="note"><span id="payNote">An estimate from today's market price and this vendor's own rules. They check condition and confirm the final amount at the table.</span> <a href="pricing.html#buying">How buy prices work</a></p>
+      <table class="cmp" id="cmp" hidden><thead><tr><th>Vendor</th><th class="num">Estimate</th></tr></thead><tbody></tbody></table>
       <form id="send">
         <label for="event">Bring them to</label><select id="event"></select>
         <div class="row2"><div><label for="nick">Nickname</label><input id="nick" required maxlength="30"></div><div hidden><label for="email">Email (optional)</label><input id="email" type="email"></div></div><!-- email hidden until request emails are set up -->
@@ -112,6 +112,10 @@ function draw() {
       <span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One fewer">−</button>${l.qty}<button type="button" data-i="${i}" data-d="1" aria-label="One more">+</button></span></div>
       <span class="r">${sub == null ? "—" : money(sub)}</span></div>`; }).join("") : '<p class="empty">Add cards to see what this vendor pays.</p>';
   $("#total").textContent = money(tot);
+  // Only a list made entirely of the vendor's firm (flat) prices is a real amount; anything tied to market is an estimate.
+  const firm = o.length > 0 && o.every(l => l.firm);
+  $("#totLbl").textContent = firm ? "They'd pay" : "Estimated pay";
+  $("#payNote").textContent = firm ? "Firm prices set by this vendor. They check condition at the table." : "An estimate from today's market price and this vendor's own rules. They check condition and confirm the final amount at the table.";
   // Compare every buying vendor on the same cards.
   const vs = d.vendors.filter(v => v.buying);
   $("#cmp").hidden = vs.length < 2 || !lines.length;
@@ -122,7 +126,7 @@ function wants() {
   $("#wantsH").textContent = `Cards ${vendor.name} wants`;
   const items = vendor.buyList.items.map(i => ({ i, c: card(i.cardId) })).filter(x => x.c);
   $("#wants").innerHTML = items.length ? items.map(({ i, c }) => { const ver = i.ver === "*" ? versionsOf(c)[0] : i.ver, o = offers(vendor, [{ c, ver, qty: 1 }])[0];
-    return `<div class="card">${faceHTML(c, 200)}<div class="nm">${esc(c.n)}</div><div class="meta">${VER[ver] || "Any"} · pays ${o.each == null ? "—" : money(o.each)}</div></div>`; }).join("") : '<p class="empty">This vendor hasn\'t listed specific cards. Their rules above still apply.</p>';
+    return `<div class="card">${faceHTML(c, 200)}<div class="nm">${esc(c.n)}</div><div class="meta">${VER[ver] || "Any"} · pays ${o.firm ? "" : "about "}${o.each == null ? "—" : money(o.each)}</div></div>`; }).join("") : '<p class="empty">This vendor hasn\'t listed specific cards. Their rules above still apply.</p>';
 }
 $("#send").onsubmit = async e => {
   e.preventDefault(); if (!lines.length) { $("#sendMsg").textContent = "Add at least one card first."; return; }

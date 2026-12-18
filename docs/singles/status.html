@@ -24,7 +24,7 @@ async function show() {
     deviceList(); return; }
   rememberCode(it.code);
   const ev = nextEvents(8).find(e => e.iso === it.event);
-  const state = { open: r ? "Waiting for pickup" : "Waiting for game night", done: "Completed", noshow: "Closed: didn't meet", cancelled: "Cancelled", unfilled: "Can't be filled" }[it.status];
+  const state = { open: r ? "Waiting for pickup" : "Waiting for game night", done: "Completed", noshow: "Closed: didn't meet", cancelled: "Cancelled", unfilled: "Can't be filled", rejected: "Not accepted" }[it.status];
   const open = it.status === "open", vn = esc(it.vendor || "The vendor");
   let tot = 0, was = 0, got = 0, asked = 0;
   const rows = it.lines.map(l => { const c = l.id === "bulk" ? null : card(l.id), h = haveOf(l);
@@ -41,6 +41,7 @@ async function show() {
   $("#app").innerHTML = `<div class="eye">${r ? "Card request" : "Selling to a vendor"} · ${esc(it.vendor || "")}</div><h1>${esc(it.code)}</h1>
     <p class="lead">${state}. ${it.status === "open" ? `Pickup ${pickupText(it) || (ev ? fmtDate(ev.date) + ", " + ev.time : it.event)} at Kung Fu Tea Huntington.` : ""}</p>
     ${it.status === "unfilled" ? `<div class="ask"><h2>Nothing to pick up</h2><p>${vn} doesn't have any of these cards right now, so this request is closed. You don't need to come in for it.</p><p class="note">Try again later, or join the Discord below to hear when cards come in.</p></div>` : ""}
+    ${it.status === "rejected" ? `<div class="ask"><h2>Offer not accepted</h2><p>${vn} isn't buying these cards, so this offer is closed. If you haven't come in yet, you don't need to bring them.</p><p class="note">You can still offer them to another vendor on the <a href="sell.html">sell page</a>.</p></div>` : ""}
     ${ask}<div style="margin-top:24px">${rows}</div>
     <div class="total"><span>${r ? "Estimate today" : "Their offer"}</span><span>${money(tot)}</span></div>
     <p class="note">${r ? "Market prices update daily until pickup; firm prices set by the vendor don't change. The vendor sets the final price at the table." : "Worked out from the vendor's rules when you sent it. They confirm the amount after checking condition."} <a href="pricing.html">How prices work</a></p>
@@ -57,7 +58,7 @@ async function deviceList() {
   const codes = myCodes(); if (!codes.length) return;
   const its = (await Promise.all(codes.map(c => API.getOrder(c).catch(() => null)))).filter(Boolean);
   if (!its.length) return;
-  const word = { open: "Open", done: "Completed", noshow: "Closed", cancelled: "Cancelled", unfilled: "Can't be filled" };
+  const word = { open: "Open", done: "Completed", noshow: "Closed", cancelled: "Cancelled", unfilled: "Can't be filled", rejected: "Not accepted" };
   $("#mine").innerHTML = `<h2 style="margin-top:34px">On this device</h2><p class="note">Saved in this browser only. On another phone or computer, use your code.</p>
     ${its.map(o => { const ls = (o.lines || []).filter(l => !l.dropped), n = ls.reduce((s, l) => s + haveOf(l), 0), q = ls.reduce((s, l) => s + l.qty, 0);
       const tag = o.status === "open" && o.confirm === "asked" ? '<span class="pill wait">Needs your reply</span>' : o.status === "open" && o.confirm === "yes" ? '<span class="pill ok">Confirmed</span>' : `<span class="mute">${word[o.status] || o.status}</span>`;

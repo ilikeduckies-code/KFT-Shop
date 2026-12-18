@@ -127,9 +127,10 @@ function sells() {
     return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Bringing them ${r.event} · your offer ${money(tot)}</small></h3>
     <table><tbody>${r.lines.map(l => `<tr><td>${thumb(card(l.id))}</td><td>${esc(nameOf(l.id))}<br><span class="mute">${esc(l.why)}</span></td><td class="num">${l.qty} ×</td><td class="num">${l.est == null ? "—" : money(l.est)}</td></tr>`).join("")}</tbody></table>
     <p class="note">Prices were worked out when they sent this. Check condition and confirm the amount at the table.</p>
-    <div class="acts"><button class="btn small" data-a="done">Bought</button><button class="btn ghost small" data-a="noshow">Didn't come</button></div></div>`; }).join("")
+    <div class="acts"><button class="btn small" data-a="done">Bought</button><button class="btn ghost small" data-a="noshow">Didn't come</button><button class="btn ghost small" data-a="rejected">Reject</button></div></div>`; }).join("")
     : `<p class="empty" style="padding:30px 0">No buy offers yet. Players see your buy list and rules on the <a href="sell.html">sell page</a>.</p>`;
-  $("#pane").onclick = e => { const a = e.target.dataset.a, box = e.target.closest(".box"); if (!a || !box) return; const r = d.sells.find(x => x.code === box.dataset.code); act(API.closeOrder(r.code, a), () => { r.status = a; r.closed = new Date().toISOString(); render(); }); };
+  $("#pane").onclick = e => { const a = e.target.dataset.a, box = e.target.closest(".box"); if (!a || !box) return;
+    if (a === "rejected" && !confirm("Reject this offer? It closes, and the player sees that you're not buying these cards.")) return; const r = d.sells.find(x => x.code === box.dataset.code); act(API.closeOrder(r.code, a), () => { r.status = a; r.closed = new Date().toISOString(); render(); }); };
 }
 /* ---- Buy list: cards you want, with quick price edits ---- */
 const payPicker = (p, attr, allowDefault) => `<span class="pay"><select ${attr} data-k="type">${allowDefault ? `<option value="def" ${!p ? "selected" : ""}>List default</option>` : ""}<option value="pct" ${p && p.type === "pct" ? "selected" : ""}>% of market</option><option value="flat" ${p && p.type === "flat" ? "selected" : ""}>$ each</option></select><input ${attr} data-k="value" type="number" min="0" step="${p && p.type === "flat" ? "0.01" : "1"}" value="${p ? p.value : ""}" ${!p ? "disabled" : ""} aria-label="Amount"></span>`;
@@ -309,7 +310,7 @@ function history() {
   const sum = k => done.filter(r => r.kind === k && r.status === "done").reduce((n, r) => n + r.val, 0);
   $("#pane").innerHTML = `<p class="lead" style="font-size:17px">Estimated values when each one was sent. Your final prices at the table aren't recorded here.</p>
     <p style="margin:14px 0">Sold ${money(sum("Sold"))} · Bought ${money(sum("Bought"))}</p>
-    <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Est. value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player", unfilled: "None in stock" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
+    <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Est. value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player", unfilled: "None in stock", rejected: "Rejected" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
 }
 start();
 </script></body></html>

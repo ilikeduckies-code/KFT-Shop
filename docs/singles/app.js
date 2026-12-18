@@ -158,13 +158,14 @@ function offers(vendor, lines) {
   return lines.map(l => {
     const mkt = l.c === "bulk" ? null : cadOf(l.c, l.ver), item = inList(l);
     if (item) { const pay = item.pay || vendor.buyList.defaultPay, each = applyPay(pay, mkt);
-      return { ...l, mkt, each, why: each == null ? "On the buy list, but no market price to work from" : `Buy list: ${payText(pay)}` }; }
+      return { ...l, mkt, each, firm: pay.type === "flat", why: each == null ? "On the buy list, but no market price to work from" : `Buy list: ${payText(pay)}` }; }
     for (let i = 0; i < rules.length; i++) {
       const r = rules[i];
       if (!ruleMatches(r, l.c, l.ver, mkt)) continue;
       if (count[i] < (r.minQty || 1)) continue;
       const each = applyPay(r.pay, mkt);
-      if (each != null) return { ...l, mkt, each, why: `${r.name}: ${payText(r.pay)}${r.minQty > 1 ? `, ${r.minQty}+ cards` : ""}` };
+      // firm: a flat $ each doesn't move with the market; bulk is still counted at the table.
+      if (each != null) return { ...l, mkt, each, firm: r.pay.type === "flat" && l.c !== "bulk", why: `${r.name}: ${payText(r.pay)}${r.minQty > 1 ? `, ${r.minQty}+ cards` : ""}` };
     }
     const close = rules.find((r, i) => ruleMatches(r, l.c, l.ver, mkt) && count[i] < (r.minQty || 1));
     return { ...l, mkt, each: null, why: close ? `${close.name} needs ${close.minQty}+ cards (you have ${count[rules.indexOf(close)]})` : "Not buying this card right now" };
@@ -430,8 +431,9 @@ function selfCheck() {
     console.assert(o[1].each === null && /needs 500/.test(o[1].why), "bulk min qty", o[1]);
     const o2 = offers(v, [{ c: "bulk", ver: "N", qty: 500 }]);
     console.assert(o2[0].each === 0.01, "bulk line", o2[0]);
+    console.assert(!o[0].firm && !o2[0].firm, "pct and bulk are estimates");
     v.buyList.items.push({ cardId: 1, ver: "N", pay: { type: "flat", value: 4 } });
-    console.assert(offers(v, [{ c: fake, ver: "N", qty: 1 }])[0].each === 4, "buy list flat wins");
+    console.assert(offers(v, [{ c: fake, ver: "N", qty: 1 }])[0].each === 4 && offers(v, [{ c: fake, ver: "N", qty: 1 }])[0].firm, "buy list flat wins, firm");
     const d = decodeDeckCode("CMAAAAAAAAAACAQAAB7KMAIAAABACBAAQAAQCBIAKYCQCAAAY4AQCAYASEAQEBAAO2IQCAYFABRWQ4YHAYAEMUK7MRUWU4YFAIAABRIBSYBACAYARMAQCBIATYAQKBQALJTZSAM2AGOQCAIBAYAGKAQBAQAIWAICAUAFK2YBAECQAZQBAQAI2AI");
     console.assert(d.champion === "UNL-141" && d.side.length === 5, "deck code", d);
   } finally { DATA = keep; }
