@@ -37,7 +37,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 .mbar{display:none}
 @media (max-width:900px){.tools{grid-template-columns:1fr}.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;justify-content:space-between;align-items:center;background:var(--g3);color:#fff;padding:14px 20px;font:500 15px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}.mbar[hidden]{display:none}footer{padding-bottom:110px}
 .hero{grid-template-columns:1fr;min-height:0}.fan{height:360px}.steps,.facts{grid-template-columns:1fr 1fr}}
-</style></head><body>
+</style><script>try{if(localStorage.theme==="dark"||!localStorage.theme&&matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main>
 <div class="wrap hero">
   <div><div class="eye">Riftbound singles · Kung Fu Tea Huntington</div>
@@ -118,7 +118,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 <a class="mbar" id="mbar" href="#panel" hidden><span id="mbarN"></span><span>View request →</span></a>
 <script src="config.js"></script><script src="app.js"></script>
 <script>
-chrome("index.html");
+chrome("index.html"); decode($(".hero h1"));
 const CART = "kftSingles.cart";
 let req = JSON.parse(localStorage.getItem(CART) || "[]"); // [{id, ver, qty}]
 let results = [], shown = 0, setF = "";
@@ -210,9 +210,12 @@ function draw() {
   const n = req.reduce((a, r) => a + r.qty, 0); $("#mbar").hidden = !n; $("#mbarN").textContent = `${n} card${n === 1 ? "" : "s"} · ${money(tot)}`;
 }
 $("#lines").onclick = e => {
-  if (e.target.id === "clear") { req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added")); return; }
+  if (e.target.id === "clear") { const ls = $$("#lines .line"); let n = ls.length;
+    const end = () => { req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added")); };
+    if (!n) return end(); ls.forEach((l, k) => setTimeout(() => collapse(l, () => --n || end()), CALM ? 0 : k * 45)); return; }
   const b = e.target.closest("[data-d]"); if (!b) return;
-  const r = req[b.dataset.i]; r.qty += +b.dataset.d; if (r.qty < 1) req.splice(b.dataset.i, 1); keepCart(); draw();
+  const r = req[b.dataset.i]; r.qty += +b.dataset.d;
+  if (r.qty < 1) collapse(b.closest(".line"), () => { req.splice(req.indexOf(r), 1); keepCart(); draw(); }); else { keepCart(); draw(); }
 };
 $("#addDeck").onclick = () => {
   const msg = $("#deckMsg"); let res;

@@ -366,17 +366,54 @@ function ticker(onPick) {
   }).catch(() => bar.classList.add("still"));
 }
 
+/* ---------- Motion helpers ---------- */
+// Dark mode toggle: the new theme wipes out from the button as a growing circle.
+function toggleTheme(btn) {
+  const html = document.documentElement, flip = () => { const dk = html.classList.toggle("dk"); localStorage.theme = dk ? "dark" : "light"; btn.setAttribute("aria-pressed", dk); };
+  if (!document.startViewTransition || CALM) return flip();
+  const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(flip).ready.then(() => html.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] },
+    { duration: 650, easing: "cubic-bezier(.77,0,.175,1)", pseudoElement: "::view-transition-new(root)" }));
+}
+// Headline decode: letters scramble, then lock in left to right. Screen readers get the plain text.
+function decode(el) {
+  if (CALM || !el) return;
+  el.setAttribute("aria-label", [...el.childNodes].map(n => n.nodeName === "BR" ? " " : n.textContent).join("").replace(/\s+/g, " ").trim()); el.classList.add("dec");
+  const word = w => `<span class="w" aria-hidden="true">${[...w].map(ch => `<span class="c" data-c="${esc(ch)}">${esc(ch)}</span>`).join("")}</span>`;
+  el.innerHTML = [...el.childNodes].map(n => n.nodeName === "BR" ? "<br>" : n.textContent.split(/(\s+)/).map(w => /^\s+$/.test(w) ? " " : w ? word(w) : "").join("")).join("");
+  const cs = $$(".c", el), POOL = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789#%&";
+  document.fonts.ready.then(() => {
+    cs.forEach(c => c.style.width = c.getBoundingClientRect().width + "px");
+    const t0 = performance.now(), STEP = 26, HOLD = 260;
+    const tick = now => { const t = now - t0; let busy = false;
+      cs.forEach((c, i) => { const at = HOLD + i * STEP;
+        if (t >= at) { if (c.classList.contains("s") || c.textContent !== c.dataset.c) { c.textContent = c.dataset.c; c.classList.remove("s"); } }
+        else { busy = true; if (t > i * STEP * .35) { c.classList.add("s"); c.textContent = POOL[(Math.floor(t / 55) * 7 + i * 13) % POOL.length]; } } });
+      if (busy) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick); });
+}
+// Removing a line: it slides aside and its row closes up, then the list redraws.
+function collapse(el, done) {
+  if (CALM || !el || !el.animate) return done();
+  const h = el.offsetHeight; el.style.overflow = "hidden";
+  el.animate([{ height: h + "px", opacity: 1, transform: "none" }, { height: h + "px", opacity: 0, transform: "translateX(28px)", offset: .45 },
+    { height: "0px", opacity: 0, transform: "translateX(28px)", paddingTop: 0, paddingBottom: 0, borderBottomWidth: 0 }],
+    { duration: 340, easing: "cubic-bezier(.23,1,.32,1)", fill: "forwards" }).finished.then(done, done);
+}
+
 /* ---------- Shared header and footer ---------- */
 function chrome(active) {
   const links = [["index.html", "Request cards"], ["sell.html", "Sell cards"], ["pricing.html", "How prices work"], ["vendor.html", "Vendors"], ["status.html", "My requests"]];
   document.body.insertAdjacentHTML("afterbegin", `<header class="top"><div class="wrap"><a class="logo" href="index.html">KFT <span>Singles</span></a>
     <nav class="nav">${links.map(([h, t]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
+    <button class="theme" type="button" id="theme" aria-label="Dark mode" aria-pressed="${document.documentElement.classList.contains("dk")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
     <a class="btn small" href="index.html#find">Find cards</a></div></header>${LIVE ? "" : '<div class="warn" style="margin:0;text-align:center">Preview: nothing here is sent anywhere yet. It saves only in this browser.</div>'}`);
   document.body.insertAdjacentHTML("beforeend", `<footer><div class="wrap cols">
     <div><h3>KFT Singles</h3><p>Trading cards at Kung Fu Tea Huntington. Local vendors list and sell these singles; Kung Fu Tea introduces you and hosts the meetup. We don't sell these cards, hold them or take payment.</p>
     <p class="mute" style="color:#9aa89d;margin-top:10px">Card images and names © Riot Games. Riftbound is a trademark of Riot Games. This site isn't made or endorsed by Riot Games.</p></div>
     <div><h3>Pages</h3>${links.map(([h, t]) => `<a href="${h}">${t}</a>`).join("<br>")}<br><a href="privacy.html">Privacy</a></div>
     <div><h3>Pickup</h3><p>${PLACE}</p><p>Questions: <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a></p><p>Updates: <a href="${DISCORD}" target="_blank" rel="noopener">KFT Discord</a></p></div></div></footer>`);
+  $("#theme").onclick = e => toggleTheme(e.currentTarget);
   const io = new IntersectionObserver((es, o) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); o.unobserve(e.target); } }), { threshold: .15 });
   $$(".rv").forEach((el, i) => { el.style.transitionDelay = [0, 60, 110, 150][i % 4] + "ms"; io.observe(el); });
 }

@@ -8,7 +8,7 @@
 <style>
 .head{padding-block:64px 44px}
 .vendors{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
-.vcard{border:2px solid var(--g3);background:#fff;padding:20px;cursor:pointer;text-align:left;font:inherit;color:inherit;transition:transform .16s var(--ease)}
+.vcard{border:2px solid var(--g3);background:var(--paper);padding:20px;cursor:pointer;text-align:left;font:inherit;color:inherit;transition:transform .16s var(--ease)}
 .vcard:active{transform:scale(.98)}
 .vcard[aria-pressed=true]{background:var(--g3);color:#fff}.vcard[aria-pressed=true] h3,.vcard[aria-pressed=true] .mute{color:#fff}
 .vcard ul{margin:10px 0 0;padding-left:18px;font-size:14px}
@@ -18,7 +18,7 @@
 .wants .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
 .cmp td,.cmp th{padding:6px 4px}
 @media (max-width:700px){.bulk{grid-template-columns:1fr}}
-</style></head><body>
+</style><script>try{if(localStorage.theme==="dark"||!localStorage.theme&&matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main>
 <div class="wrap head">
   <div class="eye">Sell cards · Kung Fu Tea Huntington</div>

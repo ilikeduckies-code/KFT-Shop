@@ -21,11 +21,11 @@
 .steps{counter-reset:s;list-style:none;padding:0!important}
 .steps li{counter-increment:s;padding-left:44px;position:relative;margin:16px 0}
 .steps li::before{content:counter(s);position:absolute;left:0;top:-4px;font:700 30px Oswald,sans-serif;color:#b9c7ba}
-.calc{background:#fff;border:2px solid var(--g3);padding:20px;margin-top:16px}
-.calc .drop{position:relative}.calc ul{position:absolute;left:0;right:0;top:100%;background:#fff;border:2px solid var(--g3);border-top:0;list-style:none;padding:0;z-index:5;max-height:300px;overflow:auto}
+.calc{background:var(--paper);border:2px solid var(--g3);padding:20px;margin-top:16px}
+.calc .drop{position:relative}.calc ul{position:absolute;left:0;right:0;top:100%;background:var(--paper);border:2px solid var(--g3);border-top:0;list-style:none;padding:0;z-index:5;max-height:300px;overflow:auto}
 .calc li{padding:8px 12px;cursor:pointer;font-size:14px}.calc li:hover{background:var(--cream)}
 @media (max-width:700px){.facts{grid-template-columns:1fr}.facts div{border-right:0;border-bottom:1px solid var(--line)}.math{grid-template-columns:1fr}}
-</style></head><body>
+</style><script>try{if(localStorage.theme==="dark"||!localStorage.theme&&matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main>
 <section class="white" style="padding-bottom:40px"><div class="wrap doc">
   <div class="eye">How prices work</div>

@@ -1,7 +1,7 @@
 /* KFT Singles: brand guide "Website look" (Oswald uppercase headings, Lato body, square corners, flat bands). */
-:root{--g:#437749;--g2:#2F5A36;--g3:#1B4526;--night:#16281B;--cream:#F5F2EA;--ember:#E23A1A;--line:#e2ded3;--mute:#5d6b60;--ease:cubic-bezier(.23,1,.32,1);--pad:clamp(24px,5vw,96px)}
+:root{--paper:#fff;--g:#437749;--g2:#2F5A36;--g3:#1B4526;--night:#16281B;--cream:#F5F2EA;--ember:#E23A1A;--line:#e2ded3;--mute:#5d6b60;--ease:cubic-bezier(.23,1,.32,1);--pad:clamp(24px,5vw,96px)}
 *{box-sizing:border-box;margin:0}
-body{font:16px/1.6 Lato,system-ui,sans-serif;color:var(--night);background:#fff}
+body{font:16px/1.6 Lato,system-ui,sans-serif;color:var(--night);background:var(--paper)}
 h1,h2,h3,.btn,.eye,.nav a,.tab{font-family:Oswald,"Arial Narrow",sans-serif;text-transform:uppercase}
 a{color:var(--g)}
 .wrap{margin:0 auto;padding:0 var(--pad)} /* full width: more room for the card grid */
@@ -13,7 +13,7 @@ h3{font-size:22px;color:var(--g3)}
 .dark h2,.dark h3{color:#fff}
 .lead{font-size:19px;max-width:32em;color:#3b4a3e}
 .mute{color:var(--mute);font-size:14px}
-section{padding:84px 0}.cream{background:var(--cream)}.dark{background:var(--night);color:var(--cream)}.white{background:#fff}
+section{padding:84px 0}.cream{background:var(--cream)}.dark{background:var(--night);color:var(--cream)}.white{background:var(--paper)}
 
 /* header */
 .top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -31,10 +31,10 @@ section{padding:84px 0}.cream{background:var(--cream)}.dark{background:var(--nig
 .btn.small{padding:8px 12px;font-size:13px}
 .dark .btn.ghost{color:#fff;box-shadow:inset 0 0 0 2px #fff}
 .link{background:none;border:0;padding:0;font:500 14px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--g);cursor:pointer}
-@media (hover:hover){.btn:hover{background:var(--g2)}.btn.ghost:hover{background:var(--cream)}.dark .btn.ghost:hover{background:#ffffff14}}
+@media (hover:hover){.btn:hover{background:var(--g2)}.btn.ghost:hover{background:var(--cream)}.dark .btn.ghost:hover{background:var(--paper)fff14}}
 
 /* form bits */
-input,select,textarea{font:inherit;color:inherit;border:2px solid var(--g3);background:#fff;padding:11px 13px;border-radius:0;width:100%}
+input,select,textarea{font:inherit;color:inherit;border:2px solid var(--g3);background:var(--paper);padding:11px 13px;border-radius:0;width:100%}
 input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 4px rgba(67,119,73,.2)}
 label{display:block;font:500 13px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--g3);margin:14px 0 6px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -43,7 +43,7 @@ label{display:block;font:500 13px Oswald,sans-serif;letter-spacing:.1em;text-tra
 
 /* card grid */
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.chip{border:1px solid var(--g3);background:#fff;color:var(--g3);font:500 12px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:6px 10px;cursor:pointer}
+.chip{border:1px solid var(--g3);background:var(--paper);color:var(--g3);font:500 12px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:6px 10px;cursor:pointer}
 .chip[aria-pressed=true]{background:var(--g3);color:#fff}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:clamp(20px,2vw,32px) clamp(18px,1.6vw,28px);margin-top:20px}
 .card{display:flex;flex-direction:column;gap:6px}
@@ -60,7 +60,7 @@ label{display:block;font:500 13px Oswald,sans-serif;letter-spacing:.1em;text-tra
 .card .nm~.meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .vers{margin-top:auto;padding-top:6px}
 .card .vers{display:flex;gap:4px;flex-wrap:wrap}
-.card .vers button{position:relative;overflow:hidden;isolation:isolate;flex:1;min-width:64px;border:1px solid var(--g3);background:#fff;color:var(--g3);padding:6px 6px;font:12px Lato,sans-serif;cursor:pointer;text-align:left;transition:transform .16s var(--ease),background .2s,color .35s ease}
+.card .vers button{position:relative;overflow:hidden;isolation:isolate;flex:1;min-width:64px;border:1px solid var(--g3);background:var(--paper);color:var(--g3);padding:6px 6px;font:12px Lato,sans-serif;cursor:pointer;text-align:left;transition:transform .16s var(--ease),background .2s,color .35s ease}
 .card .vers button b{display:block;font:500 15px Oswald,sans-serif}
 .card .vers button:active{transform:scale(.97)}
 /* In the request: a thicker edge and a count, so the green can drain away. */
@@ -70,20 +70,20 @@ label{display:block;font:500 13px Oswald,sans-serif;letter-spacing:.1em;text-tra
 /* Liquid fill: solid green with a rippling surface, poured in on tap and drained after a few seconds. */
 .liq{position:absolute;inset:0 0 -60% 0;z-index:-1;pointer-events:none;transform:translateY(64%);background:var(--g3)}
 .liq::before{content:"";position:absolute;left:-250%;width:600%;aspect-ratio:1;top:4px;translate:0 -100%;
-  border-radius:47%;background:#fff;animation:liqwave 2.4s linear infinite} /* a white shape turning on the surface carves the ripple */
+  border-radius:47%;background:var(--paper);animation:liqwave 2.4s linear infinite} /* a white shape turning on the surface carves the ripple */
 @keyframes liqwave{to{rotate:360deg}}
 .card .vers button:disabled{opacity:.5;cursor:default}
 @media (hover:hover){.card .vers button:not(:disabled):hover{background:var(--cream)}.card .vers button.added:hover{background:var(--g2)}}
 
 /* side panel / lists */
 .split{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,26vw,440px);gap:clamp(28px,3.5vw,64px);align-items:start}
-.panel{border:2px solid var(--g3);background:#fff;padding:clamp(22px,2vw,32px);position:sticky;top:84px}
+.panel{border:2px solid var(--g3);background:var(--paper);padding:clamp(22px,2vw,32px);position:sticky;top:84px}
 .line{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .line img,.line .ph{width:40px;aspect-ratio:744/1039;border-radius:3px;object-fit:cover;background:#e9e6dc}
 .line .r{text-align:right;font:500 15px Oswald,sans-serif;white-space:nowrap}
 .line small{display:block;color:var(--mute);font-size:12px}
 .qty{display:inline-flex;align-items:center;gap:6px;margin-top:4px}
-.qty button{width:24px;height:24px;border:1px solid var(--g3);background:#fff;cursor:pointer;line-height:1}
+.qty button{width:24px;height:24px;border:1px solid var(--g3);background:var(--paper);cursor:pointer;line-height:1}
 .total{display:flex;justify-content:space-between;align-items:baseline;font:700 26px Oswald,sans-serif;margin:16px 0 4px}
 .note{font-size:13px;color:var(--mute)}
 .warn{background:var(--cream);border-left:4px solid var(--ember);padding:10px 12px;font-size:14px;margin:12px 0}
@@ -126,12 +126,12 @@ footer h3{color:#fff;font-size:16px;margin-bottom:8px}
 @media (max-width:700px){.tk-l{padding:8px 12px}.tk-l small{display:none}}
 .have{display:flex;flex-direction:column;gap:2px;margin:0;font:500 11px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--g3)}.have input{width:64px;padding:6px 8px}
 .askrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
-.pill{font:500 12px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:5px 10px}.pill.ok{background:#e3efe4;color:var(--g3)}.pill.wait{background:#fff1d6;color:#7a4b00}
+.pill{font:500 12px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:5px 10px}.pill.ok{background:#e3efe4;color:var(--g3)}.pill.wait{background:var(--paper)1d6;color:#7a4b00}
 td.no{text-decoration:line-through;color:var(--mute)}
-.keep{border:2px solid var(--g);background:#fff;padding:16px 18px;margin:14px 0}.keep b{font-family:Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--g3)}.keep p{margin:8px 0 0}
+.keep{border:2px solid var(--g);background:var(--paper);padding:16px 18px;margin:14px 0}.keep b{font-family:Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--g3)}.keep p{margin:8px 0 0}
 .keeplink{display:flex;gap:10px;align-items:center;flex-wrap:wrap;word-break:break-all}
 .dnote{background:var(--cream);padding:12px 16px;border-left:3px solid var(--g);margin:14px 0 0}
-.ask{border:2px solid #c98a00;background:#fff8e6;padding:18px 20px;margin:22px 0}.ask h2{margin:0 0 6px;font-size:22px}.ask .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.ask{border:2px solid #c98a00;background:var(--paper)8e6;padding:18px 20px;margin:22px 0}.ask h2{margin:0 0 6px;font-size:22px}.ask .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .confirmed{border-left:3px solid var(--g);background:#eef5ef;padding:12px 16px;margin:22px 0}
 .line .rm{margin-left:auto;font-size:13px;background:none;border:0;color:var(--g3);text-decoration:underline;cursor:pointer;padding:4px}
 .findrow{display:flex;gap:10px}.findrow input{flex:1}#c{text-transform:uppercase}
@@ -148,4 +148,30 @@ html,body{overflow-x:clip} /* shortcut: hides a 1px overflow from the rotated he
 @media (max-width:900px){.split{grid-template-columns:1fr}.panel{position:static}
 .top .wrap{flex-wrap:wrap;height:auto;padding-top:10px;gap:10px 16px}.top .btn{margin-left:auto}
 .nav{order:3;width:auto;margin:0 calc(var(--pad) * -1);padding:0 var(--pad) 8px;flex-basis:calc(100% + 2 * var(--pad));overflow-x:auto;gap:18px}.nav a{white-space:nowrap;font-size:13px}footer .cols{grid-template-columns:1fr}.row2{grid-template-columns:1fr}.grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
+/* ---------- Dark mode (html.dk): brand night greens, softer cream text, light green where dark green was ---------- */
+html.dk{color-scheme:dark;--paper:#1a2e20;--g3:#a9cfad;--cream:#20372a;--line:#2f4636;--mute:#a3b1a6}
+html.dk body{background:#122016;color:#e6e9e2}
+html.dk .top{background:rgba(18,32,22,.94)}
+html.dk a,html.dk .eye,html.dk .link,html.dk .logo span{color:#9cc3a0}
+html.dk .btn{color:#fff}html.dk .btn.ghost{color:var(--g3)}
+html.dk .lead{color:#c9d1ca}
+html.dk .white{background:#122016}
+html.dk .dark,html.dk .tag,html.dk .ticker{color:#F5F2EA}html.dk .tk-l{background:#1B4526}
+html.dk footer{background:#0d1810}
+html.dk .vcard[aria-pressed=true]{background:#2F5A36}html.dk .vcard[aria-pressed=true],html.dk .vcard[aria-pressed=true] h3,html.dk .vcard[aria-pressed=true] .mute{color:#F5F2EA}
+html.dk .chip[aria-pressed=true],html.dk .tab[aria-selected=true],
+html.dk .mbar,html.dk .card .vers button.full,html.dk .card .vers button.full::after{color:#122016}
+html.dk .card .face,html.dk .line img,html.dk .line .ph,html.dk .thumb,html.dk .math img,html.dk .math .ph{background:#24392b}
+html.dk .ok,html.dk .confirmed,html.dk .pill.ok{background:#1f3a27;color:#e6e9e2}
+html.dk .ask{background:#2d2614;border-color:#c98a00}html.dk .pill.wait{background:#3a2e10;color:#f2c76b}
+html.dk .warn{background:#2a1e1a}
+html.dk .step .n,html.dk .steps li::before{color:#3a5a42}
+html.dk .fan img{box-shadow:0 18px 40px rgba(0,0,0,.5)}
+@media (hover:hover){html.dk .btn.ghost:hover{background:#20372a}html.dk .card .vers button.added:hover{background:#7fb487}}
+/* Theme switch: the new colours wipe out from the button in a circle (View Transitions; instant where unsupported). */
+.theme{flex:none;width:36px;height:36px;display:grid;place-items:center;background:none;border:2px solid var(--g3);color:var(--g3);cursor:pointer;transition:transform .16s var(--ease)}
+.theme:active{transform:scale(.94)}.theme svg{width:18px;height:18px}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+/* Hero headline decode: each letter keeps its final width so nothing reflows while it scrambles. */
+.dec .w{white-space:nowrap}.dec .c{display:inline-block;text-align:center}.dec .c.s{color:var(--g)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.rv{opacity:1;transform:none}}

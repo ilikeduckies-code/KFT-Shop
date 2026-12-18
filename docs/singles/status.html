@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
-<style>.st{max-width:760px;padding:56px 28px 90px}.no{text-decoration:line-through;color:var(--mute)}</style></head><body>
+<style>.st{max-width:760px;padding:56px 28px 90px}.no{text-decoration:line-through;color:var(--mute)}</style><script>try{if(localStorage.theme==="dark"||!localStorage.theme&&matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap st" id="app"></main>
 <script src="config.js"></script><script src="app.js"></script>
 <script>
@@ -48,7 +48,8 @@ async function show() {
   const cx = $("#cancel"); if (cx) cx.onclick = () => { if (!confirm("Cancel this? The vendor won't bring anything.")) return; API.cancel(it.code).then(show, e => alert(oops(e))); };
   const y = $("#yes"); if (y) y.onclick = () => API.confirmPickup(it.code).then(show, e => alert(oops(e)));
   const c2 = $("#cancel2"); if (c2) c2.onclick = () => $("#cancel").click();
-  $$(".rm").forEach(b => b.onclick = () => { if (confirm("Remove this card from your request?")) API.dropLine(it.code, +b.dataset.n).then(show, e => alert(oops(e))); });
+  $$(".rm").forEach(b => b.onclick = () => { if (!confirm("Remove this card from your request?")) return; b.disabled = true;
+    Promise.all([API.dropLine(it.code, +b.dataset.n), new Promise(r => collapse(b.closest(".line"), r))]).then(() => show(), e => { alert(oops(e)); b.disabled = false; }); });
   const fg = $("#forget"); if (fg) fg.onclick = () => API.forgetEmail(it.code).then(show, e => alert(oops(e)));
 }
 // Requests sent or opened on this device, newest first.
