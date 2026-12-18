@@ -36,7 +36,7 @@
 details.paste{margin-top:12px;border:1px dashed var(--g3);padding:10px 14px}
 details.paste summary{cursor:pointer;font:500 14px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--g3)}
 details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
-.more{margin-top:18px}
+.more{margin-top:24px}.more .btn{width:100%}
 .night{position:relative;color:#fff;background:var(--night);overflow:hidden;padding:0}
 .night .photo{position:absolute;inset:0;background:url(img/jiufen.jpg) center 35%/cover;opacity:.55}
 .night .wrap{position:relative;padding-top:110px;padding-bottom:40px}
@@ -86,7 +86,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
       </details>
       <p class="note" id="count" style="margin-top:12px"></p>
       <div class="grid" id="grid"></div>
-      <div class="more"><button class="btn ghost small" id="more" hidden>Show more</button></div>
+      <div class="more"><button class="btn" id="more" hidden>Show more</button></div>
     </div>
     <aside class="panel" id="panel" aria-label="Your request">
       <h3>Your request</h3>
@@ -218,9 +218,14 @@ function more() {
   $("#grid").insertAdjacentHTML("beforeend", next.map(c => `<div class="card" data-id="${c.id}">${faceHTML(c)}
     <div class="nm" title="${esc(c.n)}">${esc(c.n)}</div>${c.v ? `<div class="meta" title="${esc(c.v)}">${esc(c.v)}</div>` : ""}<div class="meta" title="${esc(setLine(c))}">${esc(setLine(c))}</div>
     <div class="vers">${versionsOf(c).filter(v => !shopKeys || shopKeys.has(c.id + v)).map(v => { const p = priceOf(c, v), f = firmOf(c, v) != null; return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(f ? "Firm price set by the vendor" : priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}"><span class="mv">${VER[v]}${f ? " · firm" : ""}<b>${p == null ? "No price" : money(p)}</b></span></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
-  $("#more").hidden = shown >= results.length;
+  const rest = results.length - shown; $("#more").hidden = !rest;
+  $("#more").textContent = rest > 48 ? `Show 48 more · ${rest} left` : `Show the last ${rest}`;
 }
-$("#more").onclick = () => { more(); draw(); };
+// Deal the new cards out from the button: all at once with a tiny stagger.
+$("#more").onclick = () => { const o = $("#more").getBoundingClientRect(), from = $$("#grid .card").length; more(); draw();
+  if (!CALM) $$("#grid .card").slice(from).forEach((k, i) => { const r = k.getBoundingClientRect();
+    k.animate([{ transform: `translate(${o.left + o.width / 2 - r.left - r.width / 2}px, ${o.top - r.top}px) rotate(${i % 2 ? 7 : -7}deg) scale(.6)`, opacity: 0 }, { transform: "none", opacity: 1 }],
+      { duration: 280, delay: i * 8, easing: "cubic-bezier(.23,1,.32,1)", fill: "backwards" }); }); };
 magnetic($("#grid"), ".vers button");
 $("#vendor").onchange = run;
 // Pickup: the next game nights, or with "another day" any day in the next two weeks after 6 p.m.
