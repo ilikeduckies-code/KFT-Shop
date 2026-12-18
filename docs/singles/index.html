@@ -130,13 +130,16 @@ const keepCart = () => localStorage.setItem(CART, JSON.stringify(req));
 
 loadCards().then(() => {
   selfCheck();
-  // Hero fan: three showcase-rarity cards from the whole set, top card in the middle.
-  const pick = DATA.cards.filter(c => c.img && c.r === "Showcase" && !/signature/i.test(c.v) && cadOf(c, "F") >= 5 && cadOf(c, "F") <= 60).sort((a, b) => cadOf(b, "F") - cadOf(a, "F"));
-  const three = [pick[4], pick[0], pick[9]].filter(Boolean).map(c => ({ c, ver: "F" }));
-  const fan = $("#fan");
-  three.forEach(({ c }) => fan.insertAdjacentHTML("afterbegin", `<img src="${imgOf(c, 500)}" alt="${esc(label(c))}">`));
-  $("#fanTag").textContent = [three[1], three[0], three[2]].filter(Boolean).map(({ c, ver }) => `${c.n.split(",")[0]} ${money(cadOf(c, ver))}`).join(" · ");
-  requestAnimationFrame(() => requestAnimationFrame(() => fan.classList.add("go")));
+  // Hero fan: a vendor's three most valuable portrait cards (market price), top card in the middle; else three showcase-rarity cards from the set.
+  const fan = $("#fan"), drawFan = vs => { if (fan.querySelector("img")) return;
+    const v = vs.find(v => showcaseOf(v.id, STOCK[v.id]).length >= 3), own = v ? showcaseOf(v.id, STOCK[v.id]).map(x => ({ c: card(x.id), ver: x.ver })).filter(x => x.c.img && !isLand(x.c) && cadOf(x.c, x.ver) != null).sort((a, b) => cadOf(b.c, b.ver) - cadOf(a.c, a.ver)) : [];
+    let three;
+    if (own.length >= 3) { three = [own[1], own[0], own[2]]; $("#fanHead").textContent = `Top cards in ${v.name}'s showcase`; }
+    else { const pick = DATA.cards.filter(c => c.img && c.r === "Showcase" && !/signature/i.test(c.v) && cadOf(c, "F") >= 5 && cadOf(c, "F") <= 60).sort((a, b) => cadOf(b, "F") - cadOf(a, "F"));
+      three = [pick[4], pick[0], pick[9]].filter(Boolean).map(c => ({ c, ver: "F" })); }
+    three.forEach(({ c }) => fan.insertAdjacentHTML("afterbegin", `<img src="${imgOf(c, 500)}" alt="${esc(label(c))}">`));
+    $("#fanTag").textContent = [three[1], three[0], three[2]].filter(Boolean).map(({ c, ver }) => `${c.n.split(",")[0]} ${money(cadOf(c, ver))}`).join(" · ");
+    requestAnimationFrame(() => requestAnimationFrame(() => fan.classList.add("go"))); };
   // Set filter chips
   $("#sets").innerHTML = [["", "All sets"], ...Object.entries(DATA.sets).filter(([k]) => DATA.cards.some(c => c.s === k))].map(([k, n]) => `<button class="chip" data-s="${k}" aria-pressed="${k === ""}">${esc(n)}</button>`).join("");
   $("#sets").onclick = e => { const b = e.target.closest(".chip"); if (!b) return; setF = b.dataset.s; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x === b)); run(); };
@@ -144,6 +147,7 @@ loadCards().then(() => {
   ticker(c => { $("#q").value = c.n; setF = ""; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x.dataset.s === "")); run(); $("#find").scrollIntoView({ behavior: CALM ? "auto" : "smooth" }); });
   API.vendors().then(async vs => { $("#vendor").innerHTML = vs.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join("");
     await Promise.all(vs.map(v => API.stock(v.id).then(s => STOCK[v.id] = s, () => STOCK[v.id] = [])));
+    drawFan(vs);
     const tabs = vs.map(v => [v, showcaseOf(v.id, STOCK[v.id]).length]).filter(([, n]) => n);
     if (tabs.length) { $("#shops").hidden = false;
       $("#shops").innerHTML = `<button class="tab" role="tab" data-v="" aria-selected="true">All Riftbound</button>` + tabs.map(([v, n]) => `<button class="tab" role="tab" data-v="${v.id}" aria-selected="false">${esc(v.name)}'s showcase (${n})</button>`).join("");
@@ -152,7 +156,7 @@ loadCards().then(() => {
         const v = vs.find(x => x.id === shop);
         $("#shopNote").hidden = !shop; if (shop) $("#shopNote").innerHTML = `Cards ${esc(v.name)} has listed. A <b>firm</b> price is set by the vendor and doesn't follow the market.`;
         run(); }; }
-    run(); }).catch(e => $("#sendMsg").textContent = oops(e));
+    run(); }).catch(e => { drawFan([]); $("#sendMsg").textContent = oops(e); });
   setPickup();
 }).catch(e => { $("#grid").innerHTML = `<p class="warn">Card list didn't load. Refresh to try again.</p>`; console.error(e); });
 
