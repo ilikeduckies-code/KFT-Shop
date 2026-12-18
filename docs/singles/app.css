@@ -166,7 +166,7 @@ html.dk .ok,html.dk .confirmed,html.dk .pill.ok{background:#1f3a27;color:#e6e9e2
 html.dk .ask{background:#2d2614;border-color:#c98a00}html.dk .pill.wait{background:#3a2e10;color:#f2c76b}
 html.dk .warn{background:#2a1e1a}
 html.dk .step .n,html.dk .steps li::before{color:#3a5a42}
-html.dk .fan img{box-shadow:0 18px 40px rgba(0,0,0,.5)}
+html.dk .fan .card{box-shadow:0 18px 40px rgba(0,0,0,.5)}
 @media (hover:hover){html.dk .btn.ghost:hover{background:#20372a}html.dk .card .vers button.added:hover{background:#7fb487}}
 /* Theme switch: the new colours wipe out from the button in a circle (View Transitions; instant where unsupported). */
 .theme{flex:none;width:36px;height:36px;display:grid;place-items:center;background:none;border:2px solid var(--g3);color:var(--g3);cursor:pointer;transition:transform .16s var(--ease)}
