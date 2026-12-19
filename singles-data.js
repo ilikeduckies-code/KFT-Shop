@@ -30,15 +30,31 @@ async function riotImages() {
   })(JSON.parse(m[1]));
   return out;
 }
+// Riftcodex (free community card database) maps TCGplayer ids to Riot's own image files: fills promos the Riot gallery leaves out.
+// Optional: if it's down, the build carries on with the Riot gallery alone.
+async function riftcodexImages() {
+  const out = {};
+  try {
+    for (let page = 1, pages = 1; page <= pages && page <= 50; page++) {
+      const d = await get(`https://api.riftcodex.com/cards?page=${page}&size=100`);
+      pages = d.pages || 1;
+      for (const it of d.items || []) { const f = imgFile(it.media && it.media.image_url); if (it.tcgplayer_id && f) out[it.tcgplayer_id] = f; }
+    }
+  } catch (e) { console.warn("Riftcodex skipped:", e.message); }
+  return out;
+}
+// Only Riot-hosted files, so every image keeps coming from the one server the site already uses.
+const imgFile = url => (String(url || "").match(/^https:\/\/cmsassets\.rgpub\.io\/sanity\/images\/dsfx7636\/game_data_live\/([0-9a-f]+-\d+x\d+)\.png/) || [])[1] || null;
 // "RAD" + "038/167" → "RAD-038"; "OGN" + "066a/298" → "OGN-066A"
 function keyOf(set, number) { return (set + "-" + String(number).split("/")[0].trim()).toUpperCase(); }
 
 async function main() {
-  const [groups, rate, updated, imgs] = await Promise.all([
+  const [groups, rate, updated, imgs, rcImgs] = await Promise.all([
     get(`https://tcgcsv.com/tcgplayer/${CAT}/groups`),
     get("https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=1"),
     get("https://tcgcsv.com/last-updated.txt", "text"),
     riotImages(),
+    riftcodexImages(),
   ]);
   const obs = rate.observations[0], usdcad = +obs.FXUSDCAD.v;
   if (!(usdcad > 1 && usdcad < 2)) throw new Error("odd USD/CAD rate " + usdcad);
@@ -55,7 +71,7 @@ async function main() {
       const k = keyOf(set, x.Number);
       // "Ahri, Confident (K/DA Special Art Card)" → name "Ahri, Confident", variant "K/DA Special Art Card"
       const vm = p.name.match(/^(.*?)((?:\s*\([^()]*\))+)\s*$/), n = vm ? vm[1] : p.name, v = vm ? vm[2].trim().slice(1, -1).replace(/\)\s*\(/g, " · ") : "";
-      cards.push({ id: p.productId, k, n, v, s: set, no: x.Number, r: x.Rarity || "", t: x["Card Type"] || "", img: imgs[k] || null, usd: byId[p.productId] || {} });
+      cards.push({ id: p.productId, k, n, v, s: set, no: x.Number, r: x.Rarity || "", t: x["Card Type"] || "", img: imgs[k] || rcImgs[p.productId] || null, usd: byId[p.productId] || {} });
     }
   }
   if (cards.length < 500) throw new Error(`only ${cards.length} cards; refusing to publish`);
@@ -102,6 +118,8 @@ if (process.argv[2] === "--test") {
   assert.deepStrictEqual(m.up.map(x => [x.id, x.ver, x.pct]), [[1, "N", 20]]);
   assert.strictEqual(m.down.length, 0); // card 2 is under $1
   assert.strictEqual(run("2026-12-17", { N: 12 }).up.length, 1); // same day again: no new column
+  assert.strictEqual(imgFile("https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/0febae9c-744x1039.png?accountingTag=RB"), "0febae9c-744x1039");
+  assert.strictEqual(imgFile("https://evil.example/game_data_live/0febae9c-744x1039.png"), null);
   console.log("movers self-check ok"); process.exit(0);
 }
 main().catch(e => { console.error(e); process.exit(1); });
