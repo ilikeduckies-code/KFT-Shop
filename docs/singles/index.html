@@ -8,12 +8,33 @@
 <style>
 .hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;min-height:calc(92vh - 64px);padding-block:40px 70px}
 .cta{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap}
-.fan{position:relative;height:500px}
+/* Hero stage: one fan per vendor. Front fan (.on) is fanned out; the others wait behind as faded ghosts (.next/.prev). */
+.stage{position:relative;aspect-ratio:1/.76;margin:30px 0 70px} /* height follows the card size, which follows the column width */
+.fan{position:absolute;inset:0;transition:transform .55s var(--ease),opacity .45s var(--ease),filter .45s var(--ease)}
 .fan .card{--rx:0deg;--ry:0deg;--mx:50%;--my:50%;--tilt:perspective(800px) rotateX(var(--rx)) rotateY(var(--ry));position:absolute;width:44%;left:28%;top:7%;aspect-ratio:744/1039;border-radius:4.5%;overflow:hidden;box-shadow:0 18px 40px rgba(22,40,27,.28);transform-origin:50% 110%;transition:transform .8s var(--ease)}
-.fan .card img{display:block;width:100%;height:100%}
-.fan.go .card:nth-of-type(1){transform:rotate(-13deg) translateX(-34%) var(--tilt)}
-.fan.go .card:nth-of-type(2){transform:rotate(-1deg) translateY(-4%) var(--tilt)}
-.fan.go .card:nth-of-type(3){transform:rotate(12deg) translateX(34%) var(--tilt)}
+.fan .card img{display:block;width:100%;height:100%;object-fit:cover}
+.stage.go .fan.on .card:nth-of-type(1){transform:rotate(-13deg) translateX(-34%) var(--tilt)}
+.stage.go .fan.on .card:nth-of-type(2){transform:rotate(-1deg) translateY(-4%) var(--tilt)}
+.stage.go .fan.on .card:nth-of-type(3){transform:rotate(12deg) translateX(34%) var(--tilt)}
+.fan:not(.on) .card:nth-of-type(1){transform:rotate(-6deg) translateX(-12%)}
+.fan:not(.on) .card:nth-of-type(3){transform:rotate(6deg) translateX(12%)}
+.fan.next{transform:translate(38%,-20%) scale(.58);opacity:.35;filter:grayscale(.5) blur(1.5px);z-index:0;cursor:pointer}
+.fan.prev{transform:translate(-38%,-20%) scale(.58);opacity:.35;filter:grayscale(.5) blur(1.5px);z-index:0;cursor:pointer}
+.fan.off{transform:scale(.5);opacity:0;pointer-events:none}
+.fan.on{z-index:2}
+.ctrl{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:4;display:flex;justify-content:space-between;align-items:center}
+.ctrl[hidden]{display:none}
+.arr{width:40px;height:40px;border:0;background:var(--g3);color:#fff;font:700 22px/1 Oswald,sans-serif;cursor:pointer;transition:background .2s,transform .16s var(--ease)}
+.arr:active{transform:scale(.92)}
+.dots{display:flex;gap:8px}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--g3)}
+html.dk .arr{background:#2F5A36}html.dk .dots i{background:#3a5a40}html.dk .dots i.on{background:#9cc3a0}
+/* Toss: on a vendor switch the old fan's cards stack, fly, bounce and lie flat behind the headline. Layer sits under the text column. */
+.hero{position:relative}.hero>.copy{position:relative;z-index:2}.hero>.stage{z-index:3}
+.toss{position:absolute;inset:0;z-index:1;pointer-events:none;perspective:1100px;overflow:hidden} /* cards can skid off the page edge without a scrollbar */
+.toss .card{position:absolute;border-radius:4.5%;overflow:hidden;transform-origin:50% 50%;will-change:transform;box-shadow:0 10px 24px rgba(22,40,27,.22)}
+.toss .card img{display:block;width:100%;height:100%;object-fit:cover}
+@media (prefers-reduced-motion:reduce){.fan,.fan .card{transition:opacity .2s}}
 /* Foil by printing (data-foil, set by JS). ::after = the foil colour, shown through a texture mask; ::before = glare. --mx/--my/--dx/--dy follow the pointer. */
 .fan .card{--dx:0;--dy:0;--rain:repeating-linear-gradient(115deg,#ff5fcf 0%,#ffd75f 7%,#6fff9b 14%,#5fd4ff 21%,#b16fff 28%,#ff5fcf 35%);--foil:var(--rain);--fsize:300% 300%;--mask:none;--blend:color-dodge;--on:.2}
 .fan .card::before,.fan .card::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s}
@@ -27,8 +48,9 @@
 .fan .card[data-foil=gold]{--on:.3;--blend:overlay;--foil:linear-gradient(115deg,#6b4a0c 20%,#e9c25a 38%,#fff4c4 50%,#d29d2a 62%,#6b4a0c 80%)}
 /* Metal: brushed silver lines under a moving sheen */
 .fan .card[data-foil=metal]{--on:.35;--blend:overlay;--fsize:300% 300%,auto;--foil:linear-gradient(115deg,#555 25%,#fff 50%,#555 75%),repeating-linear-gradient(0deg,#bbb 0 1px,#777 1px 2px,#aaa 2px 3px)}
-@media (hover:hover){.fan.go .card{transition:transform .8s var(--ease),translate .3s var(--ease)}.fan.go .card:hover{translate:0 -16px;transition:transform .12s linear,translate .3s var(--ease)}.fan .card:hover::after{opacity:var(--on)}.fan .card:hover::before{opacity:.35}}
-.tag{position:absolute;right:0;bottom:2%;background:var(--night);color:var(--cream);padding:12px 16px;font:500 13px/1.3 Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;max-width:250px}
+@media (hover:hover){.stage.go .fan.on .card{transition:transform .8s var(--ease),translate .3s var(--ease)}.stage.go .fan.on .card:hover{translate:0 -16px;transition:transform .12s linear,translate .3s var(--ease)}.fan.on .card:hover::after{opacity:var(--on)}.fan.on .card:hover::before{opacity:.35}
+.fan.next:hover,.fan.prev:hover{opacity:.5;filter:grayscale(.2) blur(.5px)}.arr:hover{background:var(--g)}}
+.tag{position:absolute;right:0;bottom:2%;z-index:3;background:var(--night);color:var(--cream);padding:12px 16px;font:500 13px/1.3 Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;max-width:250px}
 .tag b{display:block;font-size:15px;letter-spacing:.02em;color:#fff;margin-top:4px}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
 .step{border-top:3px solid var(--g);padding-top:16px}.step .n{font:700 42px Oswald,sans-serif;color:#c9d4c9;line-height:1}.step h3{margin:6px 0 8px}
@@ -50,15 +72,18 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 .faq p{margin-top:8px;max-width:60ch}
 .mbar{display:none}
 @media (max-width:900px){.tools{grid-template-columns:1fr}.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;justify-content:space-between;align-items:center;background:var(--g3);color:#fff;padding:14px 20px;font:500 15px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}.mbar[hidden]{display:none}footer{padding-bottom:110px}
-.hero{grid-template-columns:1fr;min-height:0}.fan{height:360px}.steps,.facts{grid-template-columns:1fr 1fr}}
+.hero{grid-template-columns:1fr;min-height:0}.stage{max-width:520px;width:100%;margin-inline:auto}.steps,.facts{grid-template-columns:1fr 1fr}}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main>
 <div class="wrap hero">
-  <div><div class="eye">Riftbound singles · Kung Fu Tea Huntington</div>
+  <div class="copy"><div class="eye">Riftbound singles · Kung Fu Tea Huntington</div>
   <h1>Ask for the cards.<br>Pick them up at game night.</h1>
   <p class="lead">Search a card or paste your deck. A local vendor brings what they have to the next game night, and you pay them at the table.</p>
   <div class="cta"><a class="btn" href="#find">Find cards</a><a class="btn ghost" href="sell.html">Sell your cards</a></div></div>
-  <div class="fan" id="fan"><div class="tag"><span id="fanHead">Today's market estimate</span><b id="fanTag"></b></div></div>
+  <div class="stage" id="fan">
+    <div class="ctrl" hidden><button class="arr" id="fanPrev" aria-label="Previous vendor">‹</button><div class="dots" aria-hidden="true"><i></i><i class="on"></i><i></i></div><button class="arr" id="fanNext" aria-label="Next vendor">›</button></div>
+    <div class="tag" aria-live="polite"><span id="fanHead">Today's market estimate</span><b id="fanTag"></b></div>
+  </div>
 </div>
 
 <section class="cream" id="how"><div class="wrap">
@@ -168,23 +193,112 @@ loadCards().then(() => {
   const glyphFoil = () => { const t = mix(BBT)[0], [a, b, c] = mix([t, ...mix([...GLYPHS, ...BBT].filter(x => x !== t)).slice(0, 2)]);
     const g = (x, sx, sy, k) => `<g transform='translate(${sx} ${sy}) scale(${k})'>${x}</g>`;
     return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'>${g(a, 3, 3, 0.9)}${g(b, 34, 22, 0.6)}${g(c, 8, 38, 0.7)}${g(a, 44, 46, 0.35)}<circle cx='54' cy='6' r='1'/><circle cx='30' cy='52' r='.8'/></svg>`)}")`; };
-  const fan = $("#fan"), drawFan = vs => { if (fan.querySelector("img")) return;
-    // The vendor with the most showable cards (picture, price, not a rune), so a small showcase doesn't hide a big one.
-    const showable = v => showcaseOf(v.id, STOCK[v.id]).map(x => ({ c: card(x.id), ver: x.ver })).filter(x => x.c && x.c.img && !isLand(x.c) && cadOf(x.c, x.ver) != null).sort((a, b) => cadOf(b.c, b.ver) - cadOf(a.c, a.ver));
-    const [v, own] = vs.map(v => [v, showable(v)]).sort((a, b) => b[1].length - a[1].length)[0] || [null, []];
-    let three;
-    if (own.length >= 3) { three = [own[1], own[0], own[2]]; $("#fanHead").textContent = `Top cards in ${v.name}'s showcase`; }
-    else { const pick = DATA.cards.filter(c => c.img && c.r === "Showcase" && !/signature/i.test(c.v) && cadOf(c, "F") >= 5 && cadOf(c, "F") <= 60).sort((a, b) => cadOf(b, "F") - cadOf(a, "F"));
-      three = [pick[4], pick[0], pick[9]].filter(Boolean).map(c => ({ c, ver: "F" })); }
-    three.forEach(({ c }) => fan.insertAdjacentHTML("afterbegin", `<span class="card" data-foil="${foilOf(c)}"><img src="${imgOf(c, 500)}" alt="${esc(label(c))}"></span>`));
-    fan.querySelectorAll(".card").forEach(k => k.style.setProperty("--glyphs", glyphFoil()));
+  // Hero: one fan per vendor with at least 3 showable cards (picture, price, not a rune), best 3 by market price, top card in the middle.
+  // Arrows or a click on a faded fan switch vendor; the old fan's cards get tossed behind the headline. No vendor qualifies: 3 showcase cards from the set.
+  const stage = $("#fan"), hero = $(".hero");
+  // Stack the front fan's cards, then throw them with real physics: they arc away to the left (shrinking as they
+  // go deeper into the background), hit the ground behind the headline, bounce, skid, spin out and scatter, rest, then fade.
+  // Fixed 120 Hz steps from seeded starting values: the same toss always plays the same way (no Math.random).
+  let tosses = 0;
+  const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const T = (x, y, rx, rz, s) => `translate(${x}px,${y}px) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${s})`;
+  function toss(fan) {
+    if (CALM) return;
+    const H = hero.getBoundingClientRect(), copy = hero.querySelector(".copy").getBoundingClientRect(), seed = ++tosses;
+    const layer = document.createElement("div"); layer.className = "toss"; hero.appendChild(layer);
+    const BANDS = [.02, .3, .58]; // fractions of the headline width where cards land
+    // Stack right to left: the right card slides onto the middle one, those two slide onto the left one,
+    // then the pile is dragged a bit further left before the throw.
+    const cards = [...fan.querySelectorAll(".card")], ctr = c => { const r = c.getBoundingClientRect(); return [r.left + r.width / 2 - H.left, r.top + r.height / 2 - H.top]; };
+    const [lx, ly] = ctr(cards[0]), [mx0, my0] = ctr(cards[1]), mx = lx - cards[0].offsetWidth * .45, my = ly + 10; // mx,my = where the pile is thrown from
+    const STACK = 520;
+    const bodies = cards.map((c, k) => {
+      const w = c.offsetWidth, h = c.offsetHeight, m = new DOMMatrix(getComputedStyle(c).transform), [cx, cy] = ctr(c), a = Math.atan2(m.b, m.a) * 180 / Math.PI;
+      const el = layer.appendChild(document.createElement("span")); el.className = "card"; el.innerHTML = c.innerHTML;
+      Object.assign(el.style, { left: cx - w / 2 + "px", top: cy - h / 2 + "px", width: w + "px", height: h + "px", zIndex: k + 1 }); // each card lands on top of the one to its left
+      const R = rng(seed * 31 + k * 7), j = (k - 1) * 4;
+      // Aim: each card gets its own landing band across the headline (far, middle, near), jittered, so the pile scatters.
+      // Ground = the lower part of the text column, so the cards come to rest behind the paragraph, not over the headline.
+      const band = BANDS[(k + seed) % 3], tx = copy.left - H.left + copy.width * (band + R() * .18), ty = copy.bottom - H.top - copy.height * (.05 + R() * .3);
+      // Total slide ≈ (vz / 960) × launch speed with these bounce/friction numbers (checked offline), so speed = distance / that.
+      const vz = 1000 + R() * 250, slide = vz / 960;
+      const b = { el, h, x: mx - cx, y: my - cy, z: 0, rx: 0, rz: j,
+        vx: (tx - mx) / slide, vy: (ty - my) / slide, vz, wz: (R() < .5 ? -1 : 1) * (300 + R() * 420), t: 0, rest: false };
+      const E = "cubic-bezier(.23,1,.32,1)", at = (x, y, r) => ({ transform: T(x - cx, y - cy, 0, r, 1), easing: E }), home = at(cx, cy, a); // easing per step, so the three moves play one after another
+      el.animate([ // 0–.3 right onto middle, .3–.6 both onto left, .6–1 drag the pile left
+        { ...home, offset: 0 },
+        { ...(k === 2 ? at(mx0, my0, j) : home), offset: .3 },
+        { ...at(lx, ly, j), offset: .6 },
+        { ...at(mx, my, j), offset: 1 }
+      ], { duration: STACK, fill: "forwards" });
+      return b;
+    });
+    const G = 2600, DT = 1 / 120, FLAT = 74;
+    const step = b => {
+      b.t += DT;
+      if (!b.rest) {
+        b.vz -= G * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT; b.rz += b.wz * DT;
+        if (b.z > 0) b.rx += (FLAT - b.rx) * Math.min(1, DT * 5); // tips over toward flat while airborne
+        else {
+          b.z = 0;
+          if (b.vz < -140) { b.vz *= -.42; b.vx *= .6; b.vy *= .6; b.wz *= .55; b.rx = FLAT - 16; } // bounce: lose energy, card flexes up
+          else { b.vz = 0; const f = Math.max(0, 1 - 7 * DT); b.vx *= f; b.vy *= f; b.wz *= f; b.rx += (FLAT - b.rx) * Math.min(1, DT * 10); // skid to a stop
+            if (Math.hypot(b.vx, b.vy) < 6 && Math.abs(b.wz) < 6) b.rest = true; }
+        }
+      }
+    };
+    const draw = b => { const s = .36 + .64 * Math.exp(-b.t * 1.6); // shrinks to ~40% as it flies deep into the background
+      b.el.style.transform = T(b.x, b.y - b.z, b.rx, b.rz, s); b.el.style.opacity = b.t < .35 ? 1 : .72; };
+    fan.style.transition = "none"; fan.style.opacity = "0"; // real fan hides while its copies fly, then fades back in as a ghost
+    setTimeout(() => { fan.style.transition = ""; fan.style.opacity = ""; }, STACK + 1100);
+    let last = null, acc = 0;
+    setTimeout(() => {
+      bodies.forEach(b => b.el.getAnimations().forEach(a => a.cancel()));
+      const tick = now => {
+        if (last == null) last = now; acc = Math.min(acc + (now - last) / 1000, .25); last = now; // cap catch-up after a hidden tab
+        while (acc >= DT) { bodies.forEach(step); acc -= DT; }
+        bodies.forEach(draw);
+        const done = bodies.every(b => b.rest) || bodies[0].t > 4;
+        if (!done) return requestAnimationFrame(tick);
+        // lie there, then fade
+        layer.animate([{ opacity: 1 }, { opacity: 1, offset: .65 }, { opacity: 0 }], { duration: 1900, fill: "forwards" }).finished.then(() => layer.remove());
+      };
+      requestAnimationFrame(tick);
+    }, STACK);
+  }
+  let fans = [], LIST = [], at = 0;
+  const showFan = i => {
+    const n = LIST.length, front = fans[at], to = (i + n) % n;
+    if (to !== at && front && front.classList.contains("on")) toss(front);
+    at = to;
+    fans.forEach((f, k) => { const d = (k - at + n) % n; f.className = "fan " + (d === 0 ? "on" : n > 1 && d === 1 ? "next" : n > 1 && d === n - 1 ? "prev" : "off"); f.setAttribute("aria-hidden", d !== 0); });
+    const { head, three } = LIST[at];
+    $("#fanHead").textContent = head;
     $("#fanTag").textContent = [three[1], three[0], three[2]].filter(Boolean).map(({ c, ver }) => `${c.n.split(",")[0]} ${money(cadOf(c, ver))}`).join(" · ");
-    requestAnimationFrame(() => requestAnimationFrame(() => fan.classList.add("go"))); };
+  };
+  const drawFan = vs => { if (stage.querySelector("img")) return;
+    const showable = v => showcaseOf(v.id, STOCK[v.id]).map(x => ({ c: card(x.id), ver: x.ver })).filter(x => x.c && x.c.img && !isLand(x.c) && cadOf(x.c, x.ver) != null).sort((a, b) => cadOf(b.c, b.ver) - cadOf(a.c, a.ver));
+    let list = vs.map(v => [v, showable(v)]).filter(([, own]) => own.length >= 3).sort((a, b) => b[1].length - a[1].length)
+      .map(([v, own]) => ({ head: `Top cards in ${v.name}'s showcase`, three: [own[1], own[0], own[2]] }));
+    if (!list.length) { const pick = DATA.cards.filter(c => c.img && c.r === "Showcase" && !/signature/i.test(c.v) && cadOf(c, "F") >= 5 && cadOf(c, "F") <= 60).sort((a, b) => cadOf(b, "F") - cadOf(a, "F"));
+      list = [{ head: "Today's market estimate", three: [pick[4], pick[0], pick[9]].filter(Boolean).map(c => ({ c, ver: "F" })) }]; }
+    LIST = list.length === 2 ? [...list, ...list] : list; // 2 vendors: repeat (A,B,A,B) so a ghost sits on each side of the front fan
+    fans = LIST.map((x, i) => { const f = document.createElement("div"); f.className = "fan"; f.dataset.i = i;
+      f.innerHTML = x.three.map(({ c }) => `<span class="card" data-foil="${foilOf(c)}"><img src="${imgOf(c, 500)}" alt="${esc(label(c))}"></span>`).join("");
+      f.querySelectorAll(".card").forEach(k => k.style.setProperty("--glyphs", glyphFoil()));
+      stage.prepend(f); return f; });
+    $(".ctrl", stage).hidden = LIST.length < 2;
+    showFan(0);
+    requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add("go"))); };
+  $("#fanPrev").onclick = () => showFan(at - 1);
+  $("#fanNext").onclick = () => showFan(at + 1);
+  stage.addEventListener("click", e => { const f = e.target.closest(".fan.next,.fan.prev"); if (f) showFan(+f.dataset.i); });
+  stage.addEventListener("keydown", e => { if (LIST.length < 2) return; if (e.key === "ArrowLeft") showFan(at - 1); if (e.key === "ArrowRight") showFan(at + 1); });
   // Holo hover: pointer position drives the foil shine; tilt only when motion is allowed.
-  fan.onpointermove = e => { const k = e.target.closest(".card"); if (!k) return; const r = k.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  stage.onpointermove = e => { const k = e.target.closest(".fan.on .card"); if (!k) return; const r = k.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
     k.style.setProperty("--mx", x * 100 + "%"); k.style.setProperty("--my", y * 100 + "%"); k.style.setProperty("--dx", x - 0.5); k.style.setProperty("--dy", y - 0.5);
     if (!CALM) { k.style.setProperty("--rx", (0.5 - y) * 14 + "deg"); k.style.setProperty("--ry", (x - 0.5) * 14 + "deg"); } };
-  fan.onpointerout = e => { const k = e.target.closest(".card"); if (k && !k.contains(e.relatedTarget)) ["--rx", "--ry"].forEach(p => k.style.removeProperty(p)); };
+  stage.onpointerout = e => { const k = e.target.closest(".card"); if (k && !k.contains(e.relatedTarget)) ["--rx", "--ry"].forEach(p => k.style.removeProperty(p)); };
   // Set filter chips
   $("#sets").innerHTML = [["", "All sets"], ...Object.entries(DATA.sets).filter(([k]) => DATA.cards.some(c => c.s === k))].map(([k, n]) => `<button class="chip" data-s="${k}" aria-pressed="${k === ""}">${esc(n)}</button>`).join("");
   $("#sets").onclick = e => { const b = e.target.closest(".chip"); if (!b) return; setF = b.dataset.s; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x === b)); run(); };
