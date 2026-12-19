@@ -427,12 +427,12 @@ function collapse(el, done) {
 /* ---------- Shared header and footer ---------- */
 function chrome(active) {
   const links = [["index.html", "Request cards"], ["sell.html", "Sell cards"], ["pricing.html", "How prices work"], ["vendor.html", "Vendors"], ["status.html", "My requests"]];
-  document.body.insertAdjacentHTML("afterbegin", `<header class="top"><div class="wrap"><a class="logo" href="index.html"><i aria-hidden="true"></i>KFT TCG&nbsp;<span>Singles</span></a>
+  document.body.insertAdjacentHTML("afterbegin", `<header class="top"><div class="wrap"><a class="logo" href="index.html"><i aria-hidden="true"></i>KFTCG&nbsp;<span>Singles</span></a>
     <nav class="nav">${links.map(([h, t]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
     <button class="theme" type="button" id="theme" aria-label="Dark mode" aria-pressed="${document.documentElement.classList.contains("dk")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
     <a class="btn small" href="index.html#find">Find cards</a></div></header>${LIVE ? "" : '<div class="warn" style="margin:0;text-align:center">Preview: nothing here is sent anywhere yet. It saves only in this browser.</div>'}`);
   document.body.insertAdjacentHTML("beforeend", `<footer><div class="wrap cols">
-    <div><h3>KFT TCG Singles</h3><p>Trading cards at Kung Fu Tea Huntington. Local vendors list and sell these singles; Kung Fu Tea introduces you and hosts the meetup. We don't sell these cards, hold them or take payment.</p>
+    <div><h3>KFTCG Singles</h3><p>Trading cards at Kung Fu Tea Huntington. Local vendors list and sell these singles; Kung Fu Tea introduces you and hosts the meetup. We don't sell these cards, hold them or take payment.</p>
     <p class="mute" style="color:#9aa89d;margin-top:10px">Card images and names © Riot Games. Riftbound is a trademark of Riot Games. This site isn't made or endorsed by Riot Games.</p></div>
     <div><h3>Pages</h3>${links.map(([h, t]) => `<a href="${h}">${t}</a>`).join("<br>")}<br><a href="privacy.html">Privacy</a></div>
     <div><h3>Pickup</h3><p>${PLACE}</p><p>Questions: <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a></p><p>Updates: <a href="${DISCORD}" target="_blank" rel="noopener">KFT Discord</a></p></div></div></footer>`);
