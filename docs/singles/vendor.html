@@ -8,7 +8,18 @@
 <style>
 .head{padding:48px 0 28px;display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap}
 .signin{max-width:460px;padding:48px 0 100px}
-.vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}.vlist .box{margin:0}.vlist .box p{margin-top:6px}
+/* Spec sheet: every card has the same 5 bands on a shared subgrid, so names, text, facts, icons and buttons line up across cards. */
+.vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:16px}
+.vspec{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;border:2px solid var(--g3);background:var(--paper)}
+.vspec>*{margin:0;padding:12px 18px;border-top:1px solid var(--line)}
+.vspec>.vs-h{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--g3);color:#fff;border:0;padding:14px 18px}
+.vs-tag{font:500 11px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;background:var(--cream);color:var(--g3);padding:3px 8px}
+html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
+.vs-about.mute{color:var(--mute);font-style:italic}
+.vs-facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-content:start;font-size:14px}
+.vs-facts dt{font:500 12px/1.7 Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}.vs-facts dd{margin:0}
+.vspec>.vs-soc{padding-block:4px}.vs-soc .socials{margin:0 0 0 -8px}
+.vs-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:end}.vs-acts .btn{text-align:center;white-space:nowrap;padding-inline:10px}
 .box{border:2px solid var(--g3);padding:18px;margin-bottom:16px;background:var(--paper)}
 .box h3{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .box h3 small{font:400 14px Lato,sans-serif;text-transform:none;color:var(--mute)}
@@ -59,8 +70,14 @@ function signIn() {
   const sent = () => $("#si").outerHTML = `<p class="ok">If that email belongs to a vendor, a link is on its way. It works once and expires in an hour.</p>`;
   $("#si").onsubmit = e => { e.preventDefault(); API.sendLink($("#em").value.trim()).then(sent, err => /signups not allowed|not found|otp_disabled/i.test(err.message) ? sent() : alert(oops(err))); };
   if (!LIVE) $("#demo").onclick = () => { DEMO.previewSignIn("j3"); start(); };
-  API.vendors().then(vs => $("#vlist").innerHTML = vs.map(v => `<div class="box"><h3>${esc(v.name)}${v.buying ? "<small>Buying cards</small>" : ""}</h3>${v.blurb ? `<p>${esc(v.blurb)}</p>` : ""}${socialsHTML(v)}
-    <div class="acts"><a class="btn" href="index.html#find">Request cards</a>${v.buying ? '<a class="btn ghost" href="sell.html">Sell to them</a>' : ""}</div></div>`).join("") || '<p class="empty">No vendors yet.</p>',
+  // Every band is always rendered (even empty) so the subgrid rows stay matched across cards.
+  const fact = (k, x) => x ? `<dt>${k}</dt><dd>${esc(x)}</dd>` : "";
+  API.vendors().then(vs => $("#vlist").innerHTML = vs.map(v => `<article class="vspec">
+    <h3 class="vs-h">${esc(v.name)}${v.buying ? '<span class="vs-tag">Buying</span>' : ""}</h3>
+    <p class="vs-about${v.blurb ? "" : " mute"}">${esc(v.blurb || "No description yet.")}</p>
+    <dl class="vs-facts">${fact("Pays", v.terms.pays)}${fact("Condition", v.terms.condition)}</dl>
+    <div class="vs-soc">${socialsHTML(v)}</div>
+    <div class="vs-acts"><a class="btn" href="index.html#find">Request cards</a>${v.buying ? '<a class="btn ghost" href="sell.html">Sell to them</a>' : "<span></span>"}</div></article>`).join("") || '<p class="empty">No vendors yet.</p>',
     () => $("#vlist").innerHTML = '<p class="empty">Couldn\'t load the vendor list. Try again in a minute.</p>');
 }
 async function start() {
