@@ -31,7 +31,8 @@ async function riotImages() {
   return out;
 }
 // Riftcodex (free community card database) maps TCGplayer ids to Riot's own image files: fills promos the Riot gallery leaves out.
-// Optional: if it's down, the build carries on with the Riot gallery alone.
+// Riftcodex blocks GitHub's servers (403), so a run from a home PC saves the list to RC_CACHE and the bot reads that copy.
+const RC_CACHE = path.join(__dirname, "singles", "riftcodex-images.json");
 async function riftcodexImages() {
   const out = {};
   try {
@@ -40,8 +41,12 @@ async function riftcodexImages() {
       pages = d.pages || 1;
       for (const it of d.items || []) { const f = imgFile(it.media && it.media.image_url); if (it.tcgplayer_id && f) out[it.tcgplayer_id] = f; }
     }
-  } catch (e) { console.warn("Riftcodex skipped:", e.message); }
-  return out;
+    fs.writeFileSync(RC_CACHE, JSON.stringify(out, null, 0));
+    return out;
+  } catch (e) {
+    console.warn("Riftcodex live list skipped:", e.message);
+    try { const c = JSON.parse(fs.readFileSync(RC_CACHE, "utf8")); return Object.fromEntries(Object.entries(c).filter(([, f]) => /^[0-9a-f]+-\d+x\d+$/.test(f))); } catch (e2) { return {}; }
+  }
 }
 // Only Riot-hosted files, so every image keeps coming from the one server the site already uses.
 const imgFile = url => (String(url || "").match(/^https:\/\/cmsassets\.rgpub\.io\/sanity\/images\/dsfx7636\/game_data_live\/([0-9a-f]+-\d+x\d+)\.png/) || [])[1] || null;
