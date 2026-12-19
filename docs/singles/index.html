@@ -39,7 +39,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 .more{margin-top:24px}.more .btn{width:100%}
 .night{position:relative;color:#fff;background:var(--night);overflow:hidden;padding:0}
 .night .photo{position:absolute;inset:0;background:url(img/jiufen.jpg) center 35%/cover;opacity:.55}
-.night .wrap{position:relative;padding-top:110px;padding-bottom:40px}
+.night .wrap{position:relative;padding-top:84px;padding-bottom:40px}
 .night h2{max-width:14ch}
 .facts{display:grid;grid-template-columns:repeat(3,1fr);margin-top:40px;background:rgba(22,40,27,.88)}
 .facts div{padding:24px;border-right:1px solid #3a5a40}.facts div:last-child{border:0}.facts b{display:block;font:700 26px Oswald,sans-serif;text-transform:uppercase;margin-bottom:4px}
@@ -251,7 +251,7 @@ function draw() {
   $("#lines").innerHTML = req.length ? req.map((r, i) => { const c = card(r.id), p = priceOf(c, r.ver); tot += (p || 0) * r.qty;
     return `<div class="line">${c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(c.n)}</b><small>${esc(c.v ? c.v + " · " : "")}${VER[r.ver]} · ${esc(c.s)} ${esc(c.no)}</small>
       <span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One fewer">−</button>${r.qty}<button type="button" data-i="${i}" data-d="1" aria-label="One more">+</button></span></div>
-      <span class="r">${p == null ? "No price" : money(p * r.qty)}</span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card.</p>';
+      <span class="r">${p == null ? "No price" : money(p * r.qty)}<button type="button" class="rmall" data-x="${i}" aria-label="Remove all ${esc(c.n)}">Remove</button></span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card.</p>';
   $("#total").textContent = money(tot);
   $$("#grid .vers button").forEach(b => { const l = req.find(r => r.id === +b.closest(".card").dataset.id && r.ver === b.dataset.v); b.classList.toggle("added", !!l); if (l) b.dataset.n = l.qty; });
   $("#big").hidden = tot < 100; if (tot < 100 && $("#otherDay").checked) { $("#otherDay").checked = false; setPickup(); }
@@ -261,6 +261,7 @@ $("#lines").onclick = e => {
   if (e.target.id === "clear") { const ls = $$("#lines .line"); let n = ls.length;
     const end = () => { req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added")); };
     if (!n) return end(); ls.forEach((l, k) => setTimeout(() => collapse(l, () => --n || end()), CALM ? 0 : k * 45)); return; }
+  const x = e.target.closest("[data-x]"); if (x) { const r = req[x.dataset.x]; collapse(x.closest(".line"), () => { req.splice(req.indexOf(r), 1); keepCart(); draw(); }); return; }
   const b = e.target.closest("[data-d]"); if (!b) return;
   const r = req[b.dataset.i]; r.qty += +b.dataset.d;
   if (r.qty < 1) collapse(b.closest(".line"), () => { req.splice(req.indexOf(r), 1); keepCart(); draw(); }); else { keepCart(); draw(); }

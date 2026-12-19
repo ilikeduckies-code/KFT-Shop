@@ -7,7 +7,8 @@
 <link rel="stylesheet" href="app.css">
 <style>
 .head{padding:48px 0 28px;display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap}
-.signin{max-width:460px;padding:60px 0 100px}
+.signin{max-width:460px;padding:48px 0 100px}
+.vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}.vlist .box{margin:0}.vlist .box p{margin-top:6px}
 .box{border:2px solid var(--g3);padding:18px;margin-bottom:16px;background:var(--paper)}
 .box h3{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .box h3 small{font:400 14px Lato,sans-serif;text-transform:none;color:var(--mute)}
@@ -46,7 +47,10 @@ const persist = () => { flash("Saving…"); clearTimeout(persist.t); persist.t =
 const act = (p, then) => { flash("Saving…"); p.then(() => { flash(""); then(); }, e => flash(oops(e))); };
 
 function signIn() {
-  $("#app").innerHTML = `<div class="signin"><div class="eye">Vendors</div><h1>Sign in</h1>
+  $("#app").innerHTML = `<div class="head"><div><div class="eye">Vendors</div><h1 style="margin-bottom:0">Who brings the cards</h1></div></div>
+    <p class="lead" style="font-size:17px;max-width:60ch;margin-bottom:24px">Local vendors bring their cards to game night at Kung Fu Tea Huntington. You pay them at the table.</p>
+    <div class="vlist" id="vlist"><p class="empty">Loading vendors…</p></div>
+    <div class="signin"><h2>Vendor sign-in</h2>
     <p class="lead" style="font-size:17px">Kung Fu Tea adds vendors after meeting them. Enter the email we have on file and we'll send a one-time sign-in link.</p>
     <form id="si"><label for="em">Email</label><input id="em" type="email" required><button class="btn" style="margin-top:14px">Send sign-in link</button></form>
     ${LIVE ? "" : '<div class="warn" style="margin-top:22px">Preview: sign-in links aren\'t connected yet. <button class="link" id="demo">Open the J3Origins view</button></div>'}
@@ -55,6 +59,9 @@ function signIn() {
   const sent = () => $("#si").outerHTML = `<p class="ok">If that email belongs to a vendor, a link is on its way. It works once and expires in an hour.</p>`;
   $("#si").onsubmit = e => { e.preventDefault(); API.sendLink($("#em").value.trim()).then(sent, err => /signups not allowed|not found|otp_disabled/i.test(err.message) ? sent() : alert(oops(err))); };
   if (!LIVE) $("#demo").onclick = () => { DEMO.previewSignIn("j3"); start(); };
+  API.vendors().then(vs => $("#vlist").innerHTML = vs.map(v => `<div class="box"><h3>${esc(v.name)}${v.buying ? "<small>Buying cards</small>" : ""}</h3>${v.blurb ? `<p>${esc(v.blurb)}</p>` : ""}${socialsHTML(v)}
+    <div class="acts"><a class="btn" href="index.html#find">Request cards</a>${v.buying ? '<a class="btn ghost" href="sell.html">Sell to them</a>' : ""}</div></div>`).join("") || '<p class="empty">No vendors yet.</p>',
+    () => $("#vlist").innerHTML = '<p class="empty">Couldn\'t load the vendor list. Try again in a minute.</p>');
 }
 async function start() {
   try {
