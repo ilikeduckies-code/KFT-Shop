@@ -169,7 +169,9 @@ loadCards().then(() => {
     const g = (x, sx, sy, k) => `<g transform='translate(${sx} ${sy}) scale(${k})'>${x}</g>`;
     return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'>${g(a, 3, 3, 0.9)}${g(b, 34, 22, 0.6)}${g(c, 8, 38, 0.7)}${g(a, 44, 46, 0.35)}<circle cx='54' cy='6' r='1'/><circle cx='30' cy='52' r='.8'/></svg>`)}")`; };
   const fan = $("#fan"), drawFan = vs => { if (fan.querySelector("img")) return;
-    const v = vs.find(v => showcaseOf(v.id, STOCK[v.id]).length >= 3), own = v ? showcaseOf(v.id, STOCK[v.id]).map(x => ({ c: card(x.id), ver: x.ver })).filter(x => x.c.img && !isLand(x.c) && cadOf(x.c, x.ver) != null).sort((a, b) => cadOf(b.c, b.ver) - cadOf(a.c, a.ver)) : [];
+    // The vendor with the most showable cards (picture, price, not a rune), so a small showcase doesn't hide a big one.
+    const showable = v => showcaseOf(v.id, STOCK[v.id]).map(x => ({ c: card(x.id), ver: x.ver })).filter(x => x.c && x.c.img && !isLand(x.c) && cadOf(x.c, x.ver) != null).sort((a, b) => cadOf(b.c, b.ver) - cadOf(a.c, a.ver));
+    const [v, own] = vs.map(v => [v, showable(v)]).sort((a, b) => b[1].length - a[1].length)[0] || [null, []];
     let three;
     if (own.length >= 3) { three = [own[1], own[0], own[2]]; $("#fanHead").textContent = `Top cards in ${v.name}'s showcase`; }
     else { const pick = DATA.cards.filter(c => c.img && c.r === "Showcase" && !/signature/i.test(c.v) && cadOf(c, "F") >= 5 && cadOf(c, "F") <= 60).sort((a, b) => cadOf(b, "F") - cadOf(a, "F"));

@@ -50,6 +50,9 @@ async function riftcodexImages() {
 }
 // Only Riot-hosted files, so every image keeps coming from the one server the site already uses.
 const imgFile = url => (String(url || "").match(/^https:\/\/cmsassets\.rgpub\.io\/sanity\/images\/dsfx7636\/game_data_live\/([0-9a-f]+-\d+x\d+)\.png/) || [])[1] || null;
+// TCGplayer scans, one card at a time, only for cards the owner picked (no Riot or Riftcodex art). Stored as "tcg-<productId>".
+// shortcut: hand list until TCGplayer permission is sorted, then it can cover every card without art.
+const TCG_IMAGES = new Set([724656]); // Ziggs, Hexplosives Expert (Signature)
 // "RAD" + "038/167" → "RAD-038"; "OGN" + "066a/298" → "OGN-066A"
 function keyOf(set, number) { return (set + "-" + String(number).split("/")[0].trim()).toUpperCase(); }
 
@@ -76,7 +79,7 @@ async function main() {
       const k = keyOf(set, x.Number);
       // "Ahri, Confident (K/DA Special Art Card)" → name "Ahri, Confident", variant "K/DA Special Art Card"
       const vm = p.name.match(/^(.*?)((?:\s*\([^()]*\))+)\s*$/), n = vm ? vm[1] : p.name, v = vm ? vm[2].trim().slice(1, -1).replace(/\)\s*\(/g, " · ") : "";
-      cards.push({ id: p.productId, k, n, v, s: set, no: x.Number, r: x.Rarity || "", t: x["Card Type"] || "", img: imgs[k] || rcImgs[p.productId] || null, usd: byId[p.productId] || {} });
+      cards.push({ id: p.productId, k, n, v, s: set, no: x.Number, r: x.Rarity || "", t: x["Card Type"] || "", img: imgs[k] || rcImgs[p.productId] || (TCG_IMAGES.has(p.productId) ? "tcg-" + p.productId : null), usd: byId[p.productId] || {} });
     }
   }
   if (cards.length < 500) throw new Error(`only ${cards.length} cards; refusing to publish`);

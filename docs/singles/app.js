@@ -42,7 +42,8 @@ const versionsOf = c => ["N", "F"].filter(v => v in c.usd);
 function cadOf(c, ver) { const u = c && c.usd[ver]; return u == null ? null : Math.round(u * DATA.rate.usdcad * 100) / 100; }
 const rateLine = () => `US$1 = C$${DATA.rate.usdcad.toFixed(4)} (Bank of Canada, ${DATA.rate.date})`;
 function priceMath(c, ver) { return c.usd[ver] == null ? "No recent sales, so no market price" : `${money(cadOf(c, ver))} CAD: TCGplayer market price at the Bank of Canada rate`; }
-const imgOf = (c, w = 300) => c && c.img ? `https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/${c.img}.png?accountingTag=RB&fm=webp&q=80&w=${w}` : null;
+const imgOf = (c, w = 300) => !c || !c.img ? null : /^tcg-\d+$/.test(c.img) ? `https://tcgplayer-cdn.tcgplayer.com/product/${c.img.slice(4)}_in_${w > 200 ? "1000x1000" : "400x400"}.jpg`
+  : `https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/${c.img}.png?accountingTag=RB&fm=webp&q=80&w=${w}`;
 const haveOf = l => l.dropped ? 0 : l.have ?? (l.bring === false ? 0 : l.qty);
 const DISCORD = "https://discord.gg/ZrfxZWkZ9J";
 // A request line's price now: a firm price stays put, a market price follows the market.
@@ -445,6 +446,7 @@ function selfCheck() {
   const fake = { id: 1, s: "RAD", r: "Rare", usd: { N: 10 } }, cheap = { id: 2, s: "OGN", r: "Common", usd: { N: 0.1 } };
   const keep = DATA; DATA = { rate: { usdcad: 1.5 }, cards: [] };
   try {
+    console.assert(imgOf({ img: "tcg-724656" }, 80).endsWith("724656_in_400x400.jpg") && imgOf({ img: "ab12-744x1039" }).includes("rgpub.io"), "imgOf picks the right image server");
     const v = SEED().vendors[0];
     console.assert(cadOf(fake, "N") === 15, "cad");
     const o = offers(v, [{ c: fake, ver: "N", qty: 1 }, { c: cheap, ver: "N", qty: 10 }]);
