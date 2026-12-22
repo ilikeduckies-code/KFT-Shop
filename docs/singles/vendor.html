@@ -77,7 +77,7 @@ function signIn() {
     <p class="vs-about${v.blurb ? "" : " mute"}">${esc(v.blurb || "No description yet.")}</p>
     <dl class="vs-facts">${fact("Sells", v.showcaseOnly ? "Showcase cards only" : "")}${fact("Pays", v.terms.pays)}${fact("Condition", v.terms.condition)}</dl>
     <div class="vs-soc">${socialsHTML(v)}</div>
-    <div class="vs-acts"><a class="btn" href="index.html#find">Request cards</a>${v.buying ? '<a class="btn ghost" href="sell.html">Sell to them</a>' : "<span></span>"}</div></article>`).join("") || '<p class="empty">No vendors yet.</p>',
+    <div class="vs-acts"><a class="btn" href="index.html?${v.showcaseOnly ? "showcase" : "vendor"}=${encodeURIComponent(v.id)}#find">${v.showcaseOnly ? "See showcase" : "Request cards"}</a>${v.buying ? '<a class="btn ghost" href="sell.html">Sell to them</a>' : "<span></span>"}</div></article>`).join("") || '<p class="empty">No vendors yet.</p>',
     () => $("#vlist").innerHTML = '<p class="empty">Couldn\'t load the vendor list. Try again in a minute.</p>');
 }
 async function start() {

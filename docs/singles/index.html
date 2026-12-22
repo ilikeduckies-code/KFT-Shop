@@ -23,7 +23,7 @@
 .fan.off{transform:scale(.5);opacity:0;pointer-events:none}
 .fan.on{z-index:2}
 .ctrl{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:4;display:flex;justify-content:space-between;align-items:center}
-.ctrl[hidden]{display:none}
+.ctrl[hidden],#more[hidden]{display:none}#find{scroll-margin-top:45px}
 .arr{width:40px;height:40px;border:0;background:var(--g3);color:#fff;font:700 22px/1 Oswald,sans-serif;cursor:pointer;transition:background .2s,transform .16s var(--ease)}
 .arr:active{transform:scale(.92)}
 .dots{display:flex;gap:8px}
@@ -71,7 +71,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 .faq summary{cursor:pointer;font:500 19px Oswald,sans-serif;text-transform:uppercase;color:var(--g3)}
 .faq p{margin-top:8px;max-width:60ch}
 .mbar{display:none}
-@media (max-width:900px){.tools{grid-template-columns:1fr}.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;justify-content:space-between;align-items:center;background:var(--g3);color:#fff;padding:14px 20px;font:500 15px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}.mbar[hidden]{display:none}footer{padding-bottom:110px}
+@media (max-width:900px){#find{scroll-margin-top:120px}.tools{grid-template-columns:1fr}.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;justify-content:space-between;align-items:center;background:var(--g3);color:#fff;padding:14px 20px;font:500 15px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}.mbar[hidden]{display:none}footer{padding-bottom:110px}
 .hero{grid-template-columns:1fr;min-height:0}.stage{max-width:520px;width:100%;margin-inline:auto}.steps,.facts{grid-template-columns:1fr 1fr}}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main>
@@ -320,6 +320,9 @@ loadCards().then(() => {
         const v = vs.find(x => x.id === shop);
         $("#shopNote").hidden = !shop; if (shop) $("#shopNote").innerHTML = `Cards ${esc(v.name)} has listed. A <b>firm</b> price is set by the vendor and doesn't follow the market.`;
         run(); }; }
+    const go = new URLSearchParams(location.search), to = go.get("showcase") || go.get("vendor"); // from a button on the Vendors page
+    if (vs.some(v => v.id === to)) { $("#vendor").value = to; const b = go.has("showcase") && $$(".tab", $("#shops")).find(b => b.dataset.v === to);
+      if (b) { b.click(); $("#shops").scrollLeft = b.offsetLeft - $("#shops").offsetLeft; } } // on a phone the tab can sit off to the right
     run(); }).catch(e => { drawFan([]); $("#sendMsg").textContent = oops(e); });
   setPickup();
 }).catch(e => { $("#grid").innerHTML = `<p class="warn">Card list didn't load. Refresh to try again.</p>`; console.error(e); });
@@ -369,10 +372,11 @@ $("#grid").onclick = e => {
 function draw() {
   if (!DATA) return;
   let tot = 0; const v = vendorNow(), off = notSold();
-  $("#vendorNote").hidden = !(v && v.showcaseOnly); $("#vendorNote").classList.toggle("warn", !!off.length);
+  $("#vendorNote").hidden = !v; $("#vendorNote").classList.toggle("warn", !!off.length);
   if (v && v.showcaseOnly) $("#vendorNote").textContent = `${v.name} only sells the cards in their showcase.` + (off.length ? " Remove the cards marked “Not sold by this vendor”, or pick another vendor." : "");
+  else if (v) $("#vendorNote").innerHTML = `<b>This is a request, not a guarantee.</b> ${esc(v.name)} hasn't listed their full inventory here, so the cards you ask for may not be in stock.`;
   $("#lines").innerHTML = req.length ? req.map((r, i) => { const c = card(r.id), p = priceOf(c, r.ver); tot += (p || 0) * r.qty;
-    return `<div class="line">${c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(c.n)}</b><small>${esc(c.v ? c.v + " · " : "")}${VER[r.ver]} · ${esc(c.s)} ${esc(c.no)}${off.includes(r) ? "<br><b>Not sold by this vendor</b>" : ""}</small>
+    return `<div class="line">${c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(c.n)}</b><small>${esc(c.v ? c.v + " · " : "")}${VER[r.ver]} · ${esc(c.s)} ${esc(c.no)}${off.includes(r) ? "<br><b class='off'>Not sold by this vendor</b>" : ""}</small>
       <span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One fewer">−</button>${r.qty}<button type="button" data-i="${i}" data-d="1" aria-label="One more">+</button></span></div>
       <span class="r">${p == null ? "No price" : money(p * r.qty)}<button type="button" class="rmall" data-x="${i}" aria-label="Remove all ${esc(c.n)}">Remove</button></span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card.</p>';
   $("#total").textContent = money(tot);
