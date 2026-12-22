@@ -335,18 +335,18 @@ function magnetic(root, sel) {
   root.addEventListener("pointerleave", release);
 }
 // Pour the glass fill into a button, hold, then drain. Tapping again tops it up.
-function pour(b, hold = 2600) {
+function pour(b, hold = 500) {
   let q = b.querySelector(".liq"); if (!q) { q = document.createElement("span"); q.className = "liq"; b.prepend(q); }
   clearTimeout(b._drain); clearTimeout(b._light);
-  b._light = setTimeout(() => b.classList.add("full"), CALM ? 0 : 380); // text turns white once the level passes it
+  b._light = setTimeout(() => b.classList.add("full"), CALM ? 0 : 240); // text turns white once the level passes it
   const from = getComputedStyle(q).transform;
   q.getAnimations().forEach(a => a.cancel());
   q.animate([{ transform: from === "none" ? "translateY(64%)" : from }, { transform: "translateY(-26%)", offset: .75 }, { transform: "translateY(-22%)" }], // ends with the ripple just above the top edge
-    { duration: CALM ? 1 : 800, easing: "cubic-bezier(.33,1,.68,1)", fill: "forwards" });
+    { duration: CALM ? 1 : hold, easing: "cubic-bezier(.33,1,.68,1)", fill: "forwards" });
   b._drain = setTimeout(() => {
-    b._light = setTimeout(() => b.classList.remove("full"), CALM ? 0 : 550); // text turns dark once the level is below it
+    b._light = setTimeout(() => b.classList.remove("full"), CALM ? 0 : 340); // text turns dark once the level is below it
     q.getAnimations().forEach(a => a.cancel());
-    q.animate([{ transform: "translateY(-22%)" }, { transform: "translateY(64%)" }], { duration: CALM ? 300 : 1300, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" })
+    q.animate([{ transform: "translateY(-22%)" }, { transform: "translateY(64%)" }], { duration: CALM ? 300 : 800, easing: "cubic-bezier(.65,0,.35,1)", fill: "forwards" })
       .finished.then(() => q.parentNode && q.parentNode.removeChild(q), () => {});
   }, hold);
 }
