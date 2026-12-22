@@ -8,19 +8,20 @@ const VER = { N: "Normal", F: "Foil" };
 /* ---------- Event nights ---------- */
 // PLACEHOLDER schedule until the real event list is wired in: Riftbound night every Friday 6:30 p.m. at Huntington.
 const EVENT_NIGHTS = [{ day: 5, time: "6:30 p.m.", h: 18, m: 30, name: "Riftbound game night" }];
+const NO_PICKUP = ["2026-12-25", "2027-01-01"]; // no pickups or game nights on these dates
 const PLACE = "Kung Fu Tea Huntington, 564 64 Ave NE, Calgary";
 // Next n event dates. Same-day cutoff: a request made on an event day goes to the following event.
 function nextEvents(n = 4, now = new Date()) {
   const out = [], d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   for (let i = 1; out.length < n && i < 60; i++) {
     const day = new Date(d); day.setDate(d.getDate() + i);
-    for (const e of EVENT_NIGHTS) if (day.getDay() === e.day) out.push({ ...e, date: day, iso: day.toISOString().slice(0, 10) });
+    for (const e of EVENT_NIGHTS) if (day.getDay() === e.day && !NO_PICKUP.includes(day.toISOString().slice(0, 10))) out.push({ ...e, date: day, iso: day.toISOString().slice(0, 10) });
   }
   return out;
 }
 // Another-day pickups: any day in the next two weeks, from 6 p.m. until half an hour before Kung Fu Tea Huntington closes
 // (9 p.m., 10 p.m. Friday and Saturday). place_order in singles/pickup.sql checks the same hours.
-const pickupDays = (n = 14, now = new Date()) => Array.from({ length: n }, (_, i) => { const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1); return { date, iso: date.toISOString().slice(0, 10) }; });
+const pickupDays = (n = 14, now = new Date()) => Array.from({ length: n }, (_, i) => { const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1); return { date, iso: date.toISOString().slice(0, 10) }; }).filter(p => !NO_PICKUP.includes(p.iso));
 const pickupTimes = d => { const out = []; for (let m = 18 * 60; m <= (d.getDay() >= 5 ? 21.5 : 20.5) * 60; m += 30) out.push(`${m / 60 | 0}:${m % 60 ? "30" : "00"}`); return out; };
 const fmtTime = t => `${t.split(":")[0] - 12}:${t.split(":")[1]} p.m.`;
 const pickupText = o => o.otherDay && o.time ? `${fmtDate(new Date(o.event + "T12:00"))}, ${fmtTime(o.time)}` : null;
@@ -443,6 +444,7 @@ function chrome(active) {
 
 /* ---------- Self-check (runs once per page load, console only) ---------- */
 function selfCheck() {
+  { const t = new Date(2026, 11, 22); console.assert(nextEvents(2, t).map(e => e.iso).join() === "2027-01-08,2027-01-15" && !pickupDays(14, t).some(p => NO_PICKUP.includes(p.iso)), "closed dates are off the pickup lists"); }
   const fake = { id: 1, s: "RAD", r: "Rare", usd: { N: 10 } }, cheap = { id: 2, s: "OGN", r: "Common", usd: { N: 0.1 } };
   const keep = DATA; DATA = { rate: { usdcad: 1.5 }, cards: [] };
   try {
