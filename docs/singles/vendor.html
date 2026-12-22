@@ -75,7 +75,7 @@ function signIn() {
   API.vendors().then(vs => $("#vlist").innerHTML = vs.map(v => `<article class="vspec">
     <h3 class="vs-h">${esc(v.name)}${v.buying ? '<span class="vs-tag">Buying</span>' : ""}</h3>
     <p class="vs-about${v.blurb ? "" : " mute"}">${esc(v.blurb || "No description yet.")}</p>
-    <dl class="vs-facts">${fact("Pays", v.terms.pays)}${fact("Condition", v.terms.condition)}</dl>
+    <dl class="vs-facts">${fact("Sells", v.showcaseOnly ? "Showcase cards only" : "")}${fact("Pays", v.terms.pays)}${fact("Condition", v.terms.condition)}</dl>
     <div class="vs-soc">${socialsHTML(v)}</div>
     <div class="vs-acts"><a class="btn" href="index.html#find">Request cards</a>${v.buying ? '<a class="btn ghost" href="sell.html">Sell to them</a>' : "<span></span>"}</div></article>`).join("") || '<p class="empty">No vendors yet.</p>',
     () => $("#vlist").innerHTML = '<p class="empty">Couldn\'t load the vendor list. Try again in a minute.</p>');
@@ -101,6 +101,8 @@ function render() {
   ({ requests, sells, showcase, buylist, rules, terms, history })[tab]();
 }
 const thumb = c => c && c.img ? `<img class="thumb" src="${imgOf(c, 80)}" alt="">` : '<span class="thumb"></span>';
+// A request can name a card that isn't in the card data: show its number instead of breaking the page.
+const cardOr = id => card(id) || { n: "Card #" + id, s: "", no: "", usd: {} };
 const nameOf = id => id === "bulk" ? "Bulk cards (under $1 each)" : (card(id) ? label(card(id)) : "Card #" + id);
 
 /* ---- Requests: what to bring, then mark each one done ---- */
@@ -114,13 +116,13 @@ function requests() {
   const mine = d.requests.filter(r => r.vendorId === me.id && r.status === "open").sort((a, b) => a.event.localeCompare(b.event));
   const events = [...new Set(mine.map(r => r.event))];
   const pull = {}; mine.forEach(r => r.lines.forEach(l => { const h = haveOf(l); if (!h) return; const k = l.id + l.ver; (pull[k] = pull[k] || { id: l.id, ver: l.ver, qty: 0 }).qty += h; }));
-  const pullRows = Object.values(pull).sort((a, b) => (card(a.id).s + card(a.id).no).localeCompare(card(b.id).s + card(b.id).no));
+  const pullRows = Object.values(pull).sort((a, b) => (cardOr(a.id).s + cardOr(a.id).no).localeCompare(cardOr(b.id).s + cardOr(b.id).no));
   $("#pane").innerHTML = (mine.length ? `<h2>Pull list</h2><p class="note">Everything you're bringing${events.length ? " for " + events.join(", ") : ""}, sorted by set and number.</p>
-    <table class="pull"><thead><tr><th></th><th>Card</th><th>Version</th><th>Set · No.</th><th class="num">Qty</th><th class="num">Market each</th></tr></thead><tbody>${pullRows.map(p => { const c = card(p.id); return `<tr><td>${thumb(c)}</td><td>${esc(label(c))}</td><td>${VER[p.ver]}</td><td>${c.s} ${c.no}</td><td class="num">${p.qty}</td><td class="num">${cadOf(c, p.ver) == null ? "—" : money(cadOf(c, p.ver))}</td></tr>`; }).join("")}</tbody></table>
+    <table class="pull"><thead><tr><th></th><th>Card</th><th>Version</th><th>Set · No.</th><th class="num">Qty</th><th class="num">Market each</th></tr></thead><tbody>${pullRows.map(p => { const c = cardOr(p.id); return `<tr><td>${thumb(c)}</td><td>${esc(label(c))}</td><td>${VER[p.ver]}</td><td>${c.s} ${c.no}</td><td class="num">${p.qty}</td><td class="num">${cadOf(c, p.ver) == null ? "—" : money(cadOf(c, p.ver))}</td></tr>`; }).join("")}</tbody></table>
     <h2 style="margin-top:40px">Requests</h2>` : `<p class="empty" style="padding:30px 0">No open requests. New ones land here${notifyText(me) ? " and you get " + notifyText(me) : ""}.</p>`) +
     mine.map(r => { const tot = brought(r);
       return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Pickup ${pickupText(r) || r.event}${r.otherDay ? " · asked for another day" : ""} · today ${money(tot)}</small></h3>
-      <table><tbody>${r.lines.map((l, i) => { const c = card(l.id); return `<tr><td style="width:92px">${l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">of ${l.qty}</td><td class="num">${lineNow(l) == null ? "—" : money(lineNow(l))}${l.firm ? '<br><span class="mute">firm</span>' : ""}</td></tr>`; }).join("")}</tbody></table>
+      <table><tbody>${r.lines.map((l, i) => { const c = cardOr(l.id); return `<tr><td style="width:92px">${l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">of ${l.qty}</td><td class="num">${lineNow(l) == null ? "—" : money(lineNow(l))}${l.firm ? '<br><span class="mute">firm</span>' : ""}</td></tr>`; }).join("")}</tbody></table>
       <p class="note">Set how many you have of each card. If you're short, send the player an update: they confirm pickup, remove cards or cancel on their request page, and you get a Discord message.</p>
       <div class="askrow">${askState(r)}${shortOf(r) > 0 ? `<button class="btn ghost small" data-ask="1">${r.confirm ? "Send update again" : "Send update to player"}</button><span class="mute">${shortOf(r)} card${shortOf(r) === 1 ? "" : "s"} short</span>` : ""}<button class="btn ghost small" data-none="1" style="margin-left:auto">None in stock</button></div>
       <div class="closeout"><label>Amount paid<input type="number" class="paid" step="0.01" min="0" inputmode="decimal" value="${(r._paid ?? tot).toFixed(2)}"></label>
@@ -318,6 +320,8 @@ function terms() {
   const T = me.terms;
   $("#pane").innerHTML = `<div style="max-width:640px">
     <label class="check" style="font-size:17px"><input type="checkbox" id="buying" ${me.buying ? "checked" : ""}> I'm buying cards right now</label>
+    <label class="check" style="font-size:17px"><input type="checkbox" id="scOnly" ${me.showcaseOnly ? "checked" : ""}> Only sell the cards in my showcase</label>
+    <p class="note">When this is on, players can't request any other card from you.</p>
     <label for="pays">How you pay players</label><input id="pays" value="${esc(T.pays)}" placeholder="Cash, e-transfer, trade credit…">
     <label for="cond">Condition you accept</label><input id="cond" value="${esc(T.condition)}">
     <label for="tt">Your terms</label><textarea id="tt" rows="4">${esc(T.text)}</textarea>
@@ -326,7 +330,7 @@ function terms() {
       <p class="note" id="soMsg">Type a handle like @yourname or paste a link.</p></fieldset>
     <fieldset class="notify"><legend>Tell me about new requests by</legend>${[["discord", "Discord message"], ["email", "Email (coming soon)", true]].map(([k, t, off]) => `<label class="chk"${off ? ' style="opacity:.5;cursor:default"' : ""}><input type="checkbox" name="notify" value="${k}" ${off ? "disabled" : ""} ${!off && [].concat(me.notify || []).includes(k) ? "checked" : ""}> ${t}</label>`).join("")}</fieldset>
     <p class="note" style="margin-top:20px">Your sign-in email and Discord name are set by Kung Fu Tea. Ask <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a> to change them.</p></div>`;
-  $("#pane").oninput = () => { me.buying = $("#buying").checked; T.pays = $("#pays").value; T.condition = $("#cond").value; T.text = $("#tt").value; me.blurb = $("#blurb").value; me.notify = $$("input[name=notify]:checked").map(x => x.value);
+  $("#pane").oninput = () => { me.buying = $("#buying").checked; me.showcaseOnly = $("#scOnly").checked; T.pays = $("#pays").value; T.condition = $("#cond").value; T.text = $("#tt").value; me.blurb = $("#blurb").value; me.notify = $$("input[name=notify]:checked").map(x => x.value);
     const bad = []; me.socials = {}; $$("[data-social]").forEach(i => { const u = socialURL(i.dataset.social, i.value); if (u) me.socials[i.dataset.social] = u; else if (i.value.trim()) bad.push(i.previousElementSibling.textContent); });
     $("#soMsg").textContent = bad.length ? `Not saved, check the link: ${bad.join(", ")}` : "Type a handle like @yourname or paste a link."; persist(); };
   // Show the full link once they leave the box, so they can see where it goes.

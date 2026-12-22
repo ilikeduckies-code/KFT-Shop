@@ -256,7 +256,7 @@ const SUPA = (() => {
   };
   const must = ({ data, error }) => { if (error) throw error; return data; };
   const num = x => x == null ? undefined : +x;
-  const toVendor = (v, items, rules) => ({ id: v.id, name: v.name, blurb: v.blurb, collectr: v.collectr || "", socials: v.socials || {}, notify: [].concat(v.notify || []), buying: v.buying,
+  const toVendor = (v, items, rules) => ({ id: v.id, name: v.name, blurb: v.blurb, collectr: v.collectr || "", socials: v.socials || {}, notify: [].concat(v.notify || []), buying: v.buying, showcaseOnly: !!v.showcase_only,
     terms: { text: v.terms_text, pays: v.terms_pays, condition: v.terms_condition },
     buyList: { defaultPay: { type: v.default_pay_type, value: +v.default_pay_value }, items: items.filter(i => i.vendor_id === v.id).sort((a, b) => a.position - b.position).map(i => ({ cardId: i.card_id, ver: i.ver, pay: i.pay_type ? { type: i.pay_type, value: +i.pay_value } : null })) },
     rules: rules.filter(r => r.vendor_id === v.id).sort((a, b) => a.position - b.position).map(r => ({ id: r.id, name: r.name, on: r.enabled, minQty: r.min_qty, pay: { type: r.pay_type, value: +r.pay_value },
@@ -282,13 +282,13 @@ const SUPA = (() => {
     async me() { const c = await client(); const { data: { session } } = await c.auth.getSession(); if (!session) return null;
       const m = must(await c.from("vendor_members").select("vendor_id").eq("user_id", session.user.id)); if (!m.length) return { notVendor: session.user.email };
       vid = m[0].vendor_id;
-      const [v, items, rules] = await Promise.all([c.from("vendors").select("id,name,blurb,collectr,socials,notify,buying,terms_text,terms_pays,terms_condition,default_pay_type,default_pay_value").eq("id", vid).single(),
+      const [v, items, rules] = await Promise.all([c.from("vendors").select("id,name,blurb,collectr,socials,notify,buying,showcase_only,terms_text,terms_pays,terms_condition,default_pay_type,default_pay_value").eq("id", vid).single(),
         c.from("buy_list_items").select("*").eq("vendor_id", vid), c.from("buy_rules").select("*").eq("vendor_id", vid)]).then(r => r.map(must));
       return toVendor(v, items, rules); },
     async signOut() { await (await client()).auth.signOut({ scope: "local" }); },
     async signOutEverywhere() { await (await client()).auth.signOut({ scope: "global" }); },
     async saveVendor(v) { const c = await client();
-      must(await c.from("vendors").update({ blurb: v.blurb || "", collectr: v.collectr || null, socials: v.socials || {}, notify: v.notify, buying: !!v.buying, terms_text: v.terms.text, terms_pays: v.terms.pays, terms_condition: v.terms.condition,
+      must(await c.from("vendors").update({ blurb: v.blurb || "", collectr: v.collectr || null, socials: v.socials || {}, notify: v.notify, buying: !!v.buying, showcase_only: !!v.showcaseOnly, terms_text: v.terms.text, terms_pays: v.terms.pays, terms_condition: v.terms.condition,
         default_pay_type: v.buyList.defaultPay.type, default_pay_value: v.buyList.defaultPay.value || 0 }).eq("id", v.id));
       must(await c.rpc("save_buy_list", { p_vendor: v.id, p_items: v.buyList.items.map((i, n) => ({ card_id: i.cardId, ver: i.ver, pay_type: i.pay ? i.pay.type : null, pay_value: i.pay ? i.pay.value : null, position: n })) }));
       must(await c.rpc("save_rules", { p_vendor: v.id, p_rules: v.rules.map((r, n) => ({ id: r.id, position: n, name: r.name || "Rule", enabled: r.on !== false, min_price: r.when.minPrice ?? null, max_price: r.when.maxPrice ?? null,
@@ -312,7 +312,7 @@ const myCodes = () => { try { return JSON.parse(localStorage.getItem(MINE)) || [
 const rememberCode = c => { try { localStorage.setItem(MINE, JSON.stringify([c, ...myCodes().filter(x => x !== c)].slice(0, 20))); } catch (e) {} };
 { const place = API.placeOrder; API.placeOrder = async (k, o) => { const c = await place(k, o); rememberCode(c); return c; }; }
 // Plain-language message for a failed call.
-const oops = e => (console.error(e), e && /^Too many/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
+const oops = e => (console.error(e), e && /^(Too many|This vendor only)/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
 
 /* ---------- Add buttons: magnetic pull and a liquid glass fill ---------- */
 const FINE = matchMedia("(hover:hover) and (pointer:fine)").matches, CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;

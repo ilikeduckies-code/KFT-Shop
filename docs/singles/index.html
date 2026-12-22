@@ -120,6 +120,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
       <p class="note">Today's market estimate. It updates daily until pickup, and the vendor sets the final price at the table. <a href="pricing.html">How prices work</a></p>
       <form id="send">
         <label for="vendor">Vendor</label><select id="vendor"></select>
+        <p class="note" id="vendorNote" role="status" hidden></p>
         <label for="event">Pickup</label><select id="event"></select>
         <p class="note" id="eventNote"></p>
         <div id="big" class="warn" hidden>Over $100? You can ask the vendor for another day, still at Kung Fu Tea Huntington. <label class="check"><input type="checkbox" id="otherDay"> Ask for another day</label><div id="ptimeWrap" hidden><label for="ptime">Pickup time</label><select id="ptime"></select></div></div>
@@ -162,7 +163,10 @@ const CART = "kftSingles.cart";
 let req = JSON.parse(localStorage.getItem(CART) || "[]"); // [{id, ver, qty}]
 let results = [], shown = 0, setF = "";
 // Vendor showcases: shop = the vendor whose tab is open (null = all of Riftbound). STOCK holds each vendor's added cards and firm prices.
-let shop = null, shopKeys = null; const STOCK = {};
+let shop = null, shopKeys = null, VENDORS = []; const STOCK = {};
+// Request lines the chosen vendor won't sell: a showcase-only vendor sells just the cards in their showcase.
+const vendorNow = () => VENDORS.find(v => v.id === $("#vendor").value);
+const notSold = () => { const v = vendorNow(); return v && v.showcaseOnly ? req.filter(r => !showcaseOf(v.id, STOCK[v.id]).some(x => x.id === r.id && x.ver === r.ver)) : []; };
 const firmOf = (c, v) => { const x = (STOCK[$("#vendor").value] || []).find(r => r.id === c.id && r.ver === v && r.price != null); return x ? x.price : null; };
 const priceOf = (c, v) => firmOf(c, v) ?? cadOf(c, v);
 const keepCart = () => localStorage.setItem(CART, JSON.stringify(req));
@@ -304,7 +308,8 @@ loadCards().then(() => {
   $("#sets").onclick = e => { const b = e.target.closest(".chip"); if (!b) return; setF = b.dataset.s; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x === b)); run(); };
   run(); draw();
   ticker(c => { $("#q").value = c.n; setF = ""; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x.dataset.s === "")); run(); $("#find").scrollIntoView({ behavior: CALM ? "auto" : "smooth" }); });
-  API.vendors().then(async vs => { $("#vendor").innerHTML = vs.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join("");
+  API.vendors().then(async vs => { VENDORS = vs = vs.sort((a, b) => a.showcaseOnly - b.showcaseOnly); // showcase-only vendors last, so the default vendor takes any card
+    $("#vendor").innerHTML = vs.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join("");
     await Promise.all(vs.map(v => API.stock(v.id).then(s => STOCK[v.id] = s, () => STOCK[v.id] = [])));
     drawFan(vs);
     const tabs = vs.map(v => [v, showcaseOf(v.id, STOCK[v.id]).length]).filter(([, n]) => n);
@@ -363,9 +368,11 @@ $("#grid").onclick = e => {
 };
 function draw() {
   if (!DATA) return;
-  let tot = 0;
+  let tot = 0; const v = vendorNow(), off = notSold();
+  $("#vendorNote").hidden = !(v && v.showcaseOnly); $("#vendorNote").classList.toggle("warn", !!off.length);
+  if (v && v.showcaseOnly) $("#vendorNote").textContent = `${v.name} only sells the cards in their showcase.` + (off.length ? " Remove the cards marked “Not sold by this vendor”, or pick another vendor." : "");
   $("#lines").innerHTML = req.length ? req.map((r, i) => { const c = card(r.id), p = priceOf(c, r.ver); tot += (p || 0) * r.qty;
-    return `<div class="line">${c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(c.n)}</b><small>${esc(c.v ? c.v + " · " : "")}${VER[r.ver]} · ${esc(c.s)} ${esc(c.no)}</small>
+    return `<div class="line">${c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(c.n)}</b><small>${esc(c.v ? c.v + " · " : "")}${VER[r.ver]} · ${esc(c.s)} ${esc(c.no)}${off.includes(r) ? "<br><b>Not sold by this vendor</b>" : ""}</small>
       <span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One fewer">−</button>${r.qty}<button type="button" data-i="${i}" data-d="1" aria-label="One more">+</button></span></div>
       <span class="r">${p == null ? "No price" : money(p * r.qty)}<button type="button" class="rmall" data-x="${i}" aria-label="Remove all ${esc(c.n)}">Remove</button></span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card.</p>';
   $("#total").textContent = money(tot);
@@ -394,6 +401,7 @@ $("#addDeck").onclick = () => {
 $("#send").onsubmit = async e => {
   e.preventDefault();
   if (!req.length) { $("#sendMsg").textContent = "Add at least one card first."; return; }
+  if (notSold().length) { $("#sendMsg").textContent = $("#vendorNote").textContent; return; }
   const btn = $("#send").querySelector("button:last-of-type"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
   let code;
   try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, otherDay: $("#otherDay").checked, time: $("#ptime").value,
