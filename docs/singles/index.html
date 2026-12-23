@@ -34,6 +34,11 @@ html.dk .arr{background:#2F5A36}html.dk .dots i{background:#3a5a40}html.dk .dots
 .toss{position:absolute;inset:0;z-index:1;pointer-events:none;perspective:1100px;overflow:hidden} /* cards can skid off the page edge without a scrollbar */
 .toss .card{position:absolute;border-radius:4.5%;overflow:hidden;transform-origin:50% 50%;will-change:transform;box-shadow:0 10px 24px rgba(22,40,27,.22)}
 .toss .card img{display:block;width:100%;height:100%;object-fit:cover}
+/* Time-stop easter egg (smash.js): the toss layer covers the whole window, under the text (z 11; header is 20) and over the hero fans. */
+.toss.smash{position:fixed;z-index:10}.toss.over{z-index:60}
+html.smashing :is(.ticker,.hero>.copy,.stage .tag,.stage .ctrl,.credit,section>.wrap){z-index:11}html.smashing :is(.ticker,section>.wrap){position:relative}html.smashing .hero>.stage{z-index:auto}
+.tz{position:absolute;inset:0;width:100%;height:100%}.tz.front{z-index:5}.tz.inv{z-index:6}
+.tz.grey{opacity:0;-webkit-backdrop-filter:grayscale(1) contrast(1.1) brightness(.6);backdrop-filter:grayscale(1) contrast(1.1) brightness(.6)}
 @media (prefers-reduced-motion:reduce){.fan,.fan .card{transition:opacity .2s}}
 /* Foil by printing (data-foil, set by JS). ::after = the foil colour, shown through a texture mask; ::before = glare. --mx/--my/--dx/--dy follow the pointer. */
 .fan .card{--dx:0;--dy:0;--rain:repeating-linear-gradient(115deg,#ff5fcf 0%,#ffd75f 7%,#6fff9b 14%,#5fd4ff 21%,#b16fff 28%,#ff5fcf 35%);--foil:var(--rain);--fsize:300% 300%;--mask:none;--blend:color-dodge;--on:.2}
@@ -203,13 +208,15 @@ loadCards().then(() => {
   // Stack the front fan's cards, then throw them with real physics: they arc away to the left (shrinking as they
   // go deeper into the background), hit the ground behind the headline, bounce, skid, spin out and scatter, rest, then fade.
   // Fixed 120 Hz steps from seeded starting values: the same toss always plays the same way (no Math.random).
-  let tosses = 0;
+  let tosses = 0, smashing = false;
   const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const T = (x, y, rx, rz, s) => `translate(${x}px,${y}px) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${s})`;
   function toss(fan) {
     if (CALM) return;
     const H = hero.getBoundingClientRect(), copy = hero.querySelector(".copy").getBoundingClientRect(), seed = ++tosses;
     const layer = document.createElement("div"); layer.className = "toss"; hero.appendChild(layer);
+    // Easter egg: about 1 toss in 8 stops time mid-throw (smash.js). Add ?smash to the address to get it every time.
+    let egg = null; if (!smashing && (Math.random() < 1 / 8 || new URLSearchParams(location.search).has("smash"))) import("./smash.js").then(m => egg = m.smash, () => {});
     const BANDS = [.02, .3, .58]; // fractions of the headline width where cards land
     // Stack right to left: the right card slides onto the middle one, those two slide onto the left one,
     // then the pile is dragged a bit further left before the throw.
@@ -251,7 +258,7 @@ loadCards().then(() => {
         }
       }
     };
-    const draw = b => { const s = .36 + .64 * Math.exp(-b.t * 1.6); // shrinks to ~40% as it flies deep into the background
+    const draw = b => { const s = b.s = .36 + .64 * Math.exp(-b.t * 1.6); // shrinks to ~40% as it flies deep into the background
       b.el.style.transform = T(b.x, b.y - b.z, b.rx, b.rz, s); b.el.style.opacity = b.t < .35 ? 1 : .72; };
     fan.style.transition = "none"; fan.style.opacity = "0"; // real fan hides while its copies fly, then fades back in as a ghost
     setTimeout(() => { fan.style.transition = ""; fan.style.opacity = ""; }, STACK + 1100);
@@ -262,6 +269,8 @@ loadCards().then(() => {
         if (last == null) last = now; acc = Math.min(acc + (now - last) / 1000, .25); last = now; // cap catch-up after a hidden tab
         while (acc >= DT) { bodies.forEach(step); acc -= DT; }
         bodies.forEach(draw);
+        // Freeze at the top of the arc, or sooner if a card is about to leave the window.
+        if (egg && !smashing && bodies[0].t < .6 && (bodies[0].t >= .38 || bodies[0].t > .1 && bodies.some(b => b.el.getBoundingClientRect().top < 70))) { smashing = true; egg(layer, bodies, { hero, rng, T, seed }).then(() => smashing = false); return; }
         const done = bodies.every(b => b.rest) || bodies[0].t > 4;
         if (!done) return requestAnimationFrame(tick);
         // lie there, then fade
