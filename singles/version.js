@@ -7,7 +7,7 @@ const ver = f => crypto.createHash("sha256").update(read(f).replace(/\r\n/g, "\n
 let stale = 0;
 for (const page of fs.readdirSync(dir).filter(f => f.endsWith(".html"))) {
   const old = read(page);
-  const now = old.replace(/((?:src|href)="|import\("\.\/)(app\.js|app\.css|config\.js|smash\.js|bearing\.js)(?:\?v=\w+)?"/g, (_, start, f) => `${start}${f}?v=${ver(f)}"`);
+  const now = old.replace(/((?:src|href)="|import\("\.\/)(app\.js|app\.css|config\.js|smash\.js|bearing\.js|flick\.js)(?:\?v=\w+)?"/g, (_, start, f) => `${start}${f}?v=${ver(f)}"`);
   if (now === old) continue;
   stale++; console.log((check ? "out of date: " : "updated: ") + page);
   if (!check) fs.writeFileSync(path.join(dir, page), now);

@@ -58,6 +58,13 @@ html.smashing :is(.ticker,.hero>.copy,.stage .tag,.stage .ctrl,.credit,section>.
 .fan.next:hover,.fan.prev:hover{opacity:.5;filter:grayscale(.2) blur(.5px)}.arr:hover{background:var(--g)}}
 .tag{position:absolute;right:0;bottom:2%;z-index:3;background:var(--night);color:var(--cream);padding:12px 16px;font:500 13px/1.3 Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;max-width:250px}
 .tag b{display:block;font-size:15px;letter-spacing:.02em;color:#fff;margin-top:4px}
+/* Flick a card into the request (flick.js) */
+.grid :is(.face,.vers button){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}@media (hover:hover) and (pointer:fine){.grid .face:has(~.vers button:not(:disabled)){cursor:grab}}
+.grid .face.lifted{opacity:.25}html.holding,html.holding *{cursor:grabbing!important}
+.card.flick{position:fixed;z-index:60;pointer-events:none;will-change:transform}.card.flick .face{box-shadow:0 18px 40px rgba(22,40,27,.35)}
+.flick .tagv{position:absolute;left:50%;bottom:8px;translate:-50% 0;background:var(--night);color:#fff;padding:5px 10px;font:12px Lato,sans-serif;white-space:nowrap}.flick .tagv b{margin-left:6px;font:500 15px Oswald,sans-serif}
+.panel.catch,.mbar.catch{outline:3px dashed var(--g);outline-offset:4px}.panel.over{background:var(--cream);outline-style:solid}
+.mbar.catch{outline-color:#fff;outline-offset:-8px;padding-block:30px;justify-content:center}.mbar.catch span+span{display:none}.mbar.over{background:var(--g)}html.dk .mbar.catch{outline-color:#122016}
 /* Load-bearing checkbox (bearing.js): the fallen cards are drawn over the footer and the window above it; the label stays on top so it can be ticked again. */
 footer{position:relative;z-index:5}.fall{position:absolute;left:0;bottom:0;width:100%;z-index:1;pointer-events:none}
 html.fallen :is(.fan .card,.toss,.grid .face img){visibility:hidden}
@@ -368,9 +375,19 @@ let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(run, 120); };
 $("#sort").onchange = run;
 $("#grid").onclick = e => {
   const b = e.target.closest(".vers button"); if (!b) return;
-  const id = +b.closest(".card").dataset.id, ver = b.dataset.v, l = req.find(r => r.id === id && r.ver === ver);
-  l ? l.qty++ : req.push({ id, ver, qty: 1 }); pour(b); keepCart(); draw();
+  pour(b); add(+b.closest(".card").dataset.id, b.dataset.v);
 };
+function add(id, ver) {
+  const l = req.find(r => r.id === id && r.ver === ver);
+  l ? l.qty++ : req.push({ id, ver, qty: 1 }); keepCart(); draw();
+}
+// On a phone the request box is far down the page, so cards are thrown at the bar along the bottom instead.
+const PHONE = matchMedia("(max-width:900px)"), target = () => PHONE.matches ? $("#mbar") : $("#panel");
+import("./flick.js?v=4b011628").then(m => m.flick($("#grid"), { box: target, add, calm: CALM, floor: () => PHONE.matches && !$("#mbar").hidden ? $("#mbar").getBoundingClientRect().top : innerHeight, hold(on, over) {
+  document.documentElement.classList.toggle("holding", on);
+  [$("#mbar"), $("#panel")].forEach(b => { b.classList.toggle("catch", on && b === target()); b.classList.toggle("over", !!over && b === target()); });
+  if (on && PHONE.matches) { $("#mbar").hidden = false; $("#mbarN").textContent = "Flick it here to add"; } else if (!on) draw();
+} })).catch(e => console.error(e)); // tapping a price still works without it
 // How the player wants to talk to the chosen vendor. Nothing is ticked for them, so they always pick.
 let contactFor = null;
 function drawContact(v) {
@@ -394,7 +411,7 @@ function draw() {
   $("#lines").innerHTML = req.length ? req.map((r, i) => { const c = card(r.id), p = priceOf(c, r.ver); tot += (p || 0) * r.qty;
     return `<div class="line">${c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(c.n)}</b><small>${esc(c.v ? c.v + " · " : "")}${VER[r.ver]} · ${esc(c.s)} ${esc(c.no)}${off.includes(r) ? "<br><b class='off'>Not sold by this vendor</b>" : ""}</small>
       <span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One fewer">−</button>${r.qty}<button type="button" data-i="${i}" data-d="1" aria-label="One more">+</button></span></div>
-      <span class="r">${p == null ? "No price" : money(p * r.qty)}<button type="button" class="rmall" data-x="${i}" aria-label="Remove all ${esc(c.n)}">Remove</button></span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card.</p>';
+      <span class="r">${p == null ? "No price" : money(p * r.qty)}<button type="button" class="rmall" data-x="${i}" aria-label="Remove all ${esc(c.n)}">Remove</button></span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card, or ' + (FINE ? "flick one in here." : "hold one and flick it down.") + "</p>";
   $("#total").textContent = money(tot);
   $$("#grid .vers button").forEach(b => { const l = req.find(r => r.id === +b.closest(".card").dataset.id && r.ver === b.dataset.v); b.classList.toggle("added", !!l); if (l) b.dataset.n = l.qty; });
   $("#big").hidden = tot < 100; if (tot < 100 && $("#otherDay").checked) { $("#otherDay").checked = false; setPickup(); }
