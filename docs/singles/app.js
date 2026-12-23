@@ -57,9 +57,20 @@ function keepCodeHTML(code, kind) {
   return `<div class="keep"><b>Save your code: ${code}</b>
     <p>There are no accounts, so this code is the only way back to your ${kind === "request" ? "request" : "offer"}. Screenshot it or bookmark the link.</p>
     <p class="keeplink"><a href="status.html?code=${code}">${url.replace(/^https?:\/\//, "")}</a> <button type="button" class="btn ghost small" data-copy="${url}">Copy link</button></p>
-    ${kind === "request" ? `<p><b>Check back the day before pickup.</b> If the vendor can't bring everything, your request page shows how many they have. Confirm pickup there, or remove cards or cancel.</p>` : ""}</div>`;
+    ${kind === "request" ? `<p><b>Check back the day before pickup.</b> Once the vendor confirms how many cards they have, your request page shows it. Confirm pickup there, or remove cards or cancel.</p>` : ""}</div>`;
 }
 const discordHTML = () => `<p class="dnote">Want to hear what's in stock and when vendors are coming? <a href="${DISCORD}" target="_blank" rel="noopener">Join the KFT Discord</a>.</p>`;
+// Ways to talk to a vendor: the KFT Discord, plus the vendor's own socials that take messages. Keys match orders.contact (singles/contact.sql).
+const contactsOf = v => [["discord", "Discord", DISCORD], ...SOCIALS.filter(([k]) => ["instagram", "facebook", "x", "tiktok"].includes(k) && SOCIAL_OK.test((v.socials || {})[k] || "")).map(([k, t]) => [k, t, v.socials[k]])];
+const contactName = k => k === "discord" ? "Discord" : (SOCIALS.find(s => s[0] === k) || [])[1];
+// "Message the vendor" box: the player starts the chat with their code, so we never ask for a username.
+function contactHTML(code, kind, vendor, picked) {
+  const what = kind === "request" ? "request" : "offer", ways = contactsOf(vendor).sort((a, b) => (b[0] === picked) - (a[0] === picked));
+  return `<div class="keep"><b>Talk to ${esc(vendor.name)} about this ${what}</b>
+    <p>${picked === "none" ? "You chose no messages, so this request isn't prioritized. You can still message them any time." : `Send them your code, <b>${code}</b>, so they know which ${what} is yours. Then you can both ask questions and get updates there.`}</p>
+    <div class="askrow">${ways.map(([k, t, u], i) => `<a class="btn small${i ? " ghost" : ""}" href="${esc(u)}" target="_blank" rel="noopener nofollow ugc">${k === "discord" ? "Join the KFT Discord" : "Message on " + t}</a>`).join("")}<button type="button" class="btn ghost small" data-copy="${esc(`Hi ${vendor.name}! This is about my KFTCG Singles ${what} ${code}.`)}">Copy a first message</button></div>
+    <p class="note">On Discord, join and send ${esc(vendor.name)} a direct message. Don't post your code in a public channel: anyone who has it can change or cancel your ${what}.</p></div>`;
+}
 document.addEventListener("click", e => { const b = e.target.closest("[data-copy]"); if (b) navigator.clipboard.writeText(b.dataset.copy).then(() => b.textContent = "Copied", () => {}); });
 const label = c => c.n + (c.v ? ` (${c.v})` : "");
 const setLine = c => `${DATA.sets[c.s] || c.s} · ${c.no} · ${c.r}`;
@@ -223,9 +234,9 @@ const DEMO = (() => {
   return {
     async vendors() { return get().vendors.filter(v => v.active !== false); },
     async placeOrder(kind, o) { const d = get(), code = newCode(kind === "request" ? "RB" : "SL"); const v = d.vendors.find(x => x.id === o.vendorId);
-      d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, time: o.otherDay ? o.time : null, status: "open", created: new Date().toISOString(),
+      d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, time: o.otherDay ? o.time : null, contact: o.contact || null, note: o.note || null, status: "open", created: new Date().toISOString(),
         lines: o.lines.map((l, i) => ({ n: i + 1, id: l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, bring: true })) }); put(d); return code; },
-    async getOrder(c) { const o = byCode(get(), c); return o ? { ...o, hasEmail: !!o.email, email: undefined } : null; },
+    async getOrder(c) { const o = byCode(get(), c); return o ? { ...o, socials: (get().vendors.find(v => v.id === o.vendorId) || {}).socials, hasEmail: !!o.email, email: undefined } : null; },
     async cancel(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { o.status = "cancelled"; o.closed = new Date().toISOString(); put(d); } },
     async forgetEmail(c) { const d = get(), o = byCode(d, c); if (o) { o.email = null; put(d); } },
     async sendLink() { return { preview: true }; },
@@ -239,6 +250,8 @@ const DEMO = (() => {
     async setHave(c, n, have) { const d = get(), l = byCode(d, c).lines.find(l => l.n === n); l.have = have; l.bring = have > 0; put(d); },
     async askPlayer(c) { const d = get(), o = byCode(d, c); Object.assign(o, { confirm: "asked", askedAt: new Date().toISOString(), repliedAt: null }); put(d); },
     async confirmPickup(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") Object.assign(o, { confirm: "yes", repliedAt: new Date().toISOString() }); put(d); },
+    async setNote(c, note) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.note = note.trim() || null; put(d); },
+    async setVendorNote(c, note) { const d = get(); byCode(d, c).vendorNote = note.trim() || null; put(d); },
     async dropLine(c, n) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.lines.find(l => l.n === n).dropped = true; put(d); },
     async noStock(c) { const d = get(), o = byCode(d, c); o.lines.forEach(l => { l.have = 0; l.bring = false; }); Object.assign(o, { status: "unfilled", confirm: "asked", closed: new Date().toISOString() }); put(d); },
     async stock(vid) { return (get().stock || []).filter(r => r.vendorId === vid); },
@@ -262,7 +275,7 @@ const SUPA = (() => {
     buyList: { defaultPay: { type: v.default_pay_type, value: +v.default_pay_value }, items: items.filter(i => i.vendor_id === v.id).sort((a, b) => a.position - b.position).map(i => ({ cardId: i.card_id, ver: i.ver, pay: i.pay_type ? { type: i.pay_type, value: +i.pay_value } : null })) },
     rules: rules.filter(r => r.vendor_id === v.id).sort((a, b) => a.position - b.position).map(r => ({ id: r.id, name: r.name, on: r.enabled, minQty: r.min_qty, pay: { type: r.pay_type, value: +r.pay_value },
       when: { minPrice: num(r.min_price), maxPrice: num(r.max_price), sets: r.sets, rarities: r.rarities, versions: r.versions } })) });
-  const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, time: o.pickup_time, status: o.status, closed: o.closed_at, created: o.created_at,
+  const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, time: o.pickup_time, contact: o.contact, note: o.note, vendorNote: o.vendor_note, status: o.status, closed: o.closed_at, created: o.created_at,
     confirm: o.confirm, askedAt: o.asked_at, repliedAt: o.replied_at, paid: o.paid == null ? null : +o.paid,
     lines: (o.order_lines || []).sort((a, b) => a.n - b.n).map(l => ({ n: l.n, id: l.card_id == null ? "bulk" : l.card_id, ver: l.ver, qty: l.qty, est: l.est == null ? null : +l.est, why: l.why, bring: l.bring, have: l.have, dropped: l.dropped, firm: l.firm })) });
   let vid = null;
@@ -271,7 +284,7 @@ const SUPA = (() => {
       const [vs, items, rules] = await Promise.all([c.from("vendors_public").select("*"), c.from("buy_list_items").select("*"), c.from("buy_rules").select("*")]).then(r => r.map(must));
       return vs.map(v => toVendor(v, items, rules)); },
     async placeOrder(kind, o) { const c = await client();
-      return must(await c.rpc("place_order", { p_kind: kind, p_vendor: o.vendorId, p_nick: o.nickname, p_email: o.email || "", p_event: o.event, p_other_day: !!o.otherDay, p_time: o.otherDay ? o.time : null,
+      return must(await c.rpc("place_order", { p_kind: kind, p_vendor: o.vendorId, p_nick: o.nickname, p_email: o.email || "", p_event: o.event, p_other_day: !!o.otherDay, p_time: o.otherDay ? o.time : null, p_contact: o.contact || null, p_note: o.note || null,
         p_lines: o.lines.map(l => ({ id: l.id === "bulk" ? null : l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, name: l.name || null })) })); },
     async getOrder(code) { const c = await client(); const o = must(await c.rpc("get_order", { p_code: code })); if (!o) return null;
       return { ...o, lines: (o.lines || []).map(l => ({ ...l, id: l.id == null ? "bulk" : l.id, est: l.est == null ? null : +l.est })) }; },
@@ -300,6 +313,8 @@ const SUPA = (() => {
     async setHave(code, n, have) { must(await (await client()).from("order_lines").update({ have, bring: have > 0 }).eq("code", code).eq("n", n)); },
     async askPlayer(code) { must(await (await client()).rpc("ask_player", { p_code: code })); },
     async confirmPickup(code) { must(await (await client()).rpc("confirm_pickup", { p_code: code })); },
+    async setNote(code, note) { must(await (await client()).rpc("set_note", { p_code: code, p_note: note })); },
+    async setVendorNote(code, note) { must(await (await client()).from("orders").update({ vendor_note: note.trim() || null }).eq("code", code)); },
     async dropLine(code, n) { must(await (await client()).rpc("drop_line", { p_code: code, p_n: n })); },
     async noStock(code) { const c = await client(); must(await c.from("order_lines").update({ have: 0, bring: false }).eq("code", code)); must(await c.rpc("ask_player", { p_code: code })); },
     async stock(vid) { return must(await (await client()).from("vendor_stock").select("*").eq("vendor_id", vid)).map(r => ({ vendorId: r.vendor_id, id: r.card_id, ver: r.ver, added: r.added, price: r.price == null ? null : +r.price })); },

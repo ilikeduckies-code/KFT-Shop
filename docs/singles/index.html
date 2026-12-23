@@ -133,6 +133,8 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
         <div hidden><label for="email">Email (optional)</label><input id="email" type="email" autocomplete="email"></div></div><!-- email hidden until request emails are set up -->
         <p class="note" style="margin-top:6px">Just a nickname, no account. Updates show on your request page.</p>
         <p class="note keepnote">After you send, you get a code like RB-7K2M9Q. <b>Save it</b> (screenshot or bookmark): it's how you check your request and confirm pickup. Find it later under My requests.</p>
+        <fieldset class="notify" id="contact"></fieldset>
+        <label for="note">Note for the vendor (optional)</label><textarea id="note" rows="2" maxlength="300" placeholder="Like “played condition is fine”"></textarea>
         <button class="btn" style="width:100%;margin-top:14px" id="sendBtn">Send request</button>
         <p class="note" id="sendMsg" role="status"></p>
       </form>
@@ -378,8 +380,18 @@ $("#grid").onclick = e => {
   const id = +b.closest(".card").dataset.id, ver = b.dataset.v, l = req.find(r => r.id === id && r.ver === ver);
   l ? l.qty++ : req.push({ id, ver, qty: 1 }); pour(b); keepCart(); draw();
 };
+// How the player wants to talk to the chosen vendor. Nothing is ticked for them, so they always pick.
+let contactFor = null;
+function drawContact(v) {
+  if (!v || contactFor === v.id) return; contactFor = v.id;
+  const was = ($("#contact input:checked") || {}).value;
+  $("#contact").innerHTML = `<legend>How do you want to talk to ${esc(v.name)}?</legend>` + [...contactsOf(v).map(([k, t]) => [k, k === "discord" ? "Message on the KFT Discord" : "Message on " + t]), ["none", "No messages"]]
+    .map(([k, t]) => `<label class="chk"><input type="radio" name="contact" value="${k}" required ${k === was ? "checked" : ""}> ${t}</label>`).join("")
+    + `<p class="note">You message them with your code after you send, and they can ask you questions there. <b>Requests with no messages aren't prioritized.</b></p>`;
+}
 function draw() {
   if (!DATA) return;
+  drawContact(vendorNow());
   let tot = 0; const v = vendorNow(), off = notSold();
   $("#vendorNote").hidden = !v; $("#vendorNote").classList.toggle("warn", !!off.length);
   if (v && v.showcaseOnly) $("#vendorNote").textContent = `${v.name} only sells the cards in their showcase.` + (off.length ? " Remove the cards marked “Not sold by this vendor”, or pick another vendor." : "");
@@ -416,12 +428,12 @@ $("#send").onsubmit = async e => {
   if (!req.length) { $("#sendMsg").textContent = "Add at least one card first."; return; }
   if (notSold().length) { $("#sendMsg").textContent = $("#vendorNote").textContent; return; }
   const btn = $("#send").querySelector("button:last-of-type"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
-  let code;
-  try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, otherDay: $("#otherDay").checked, time: $("#ptime").value,
+  let code; const contact = $("#contact input:checked").value, v = vendorNow();
+  try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, otherDay: $("#otherDay").checked, time: $("#ptime").value, contact, note: $("#note").value.trim(),
     lines: req.map(r => ({ ...r, est: priceOf(card(r.id), r.ver), name: label(card(r.id)) })) }); }
   catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
-  btn.disabled = false; req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added"));
-  $("#send").insertAdjacentHTML("beforebegin", `<div class="ok"><div class="eye">Request sent</div><div class="code">${code}</div>${keepCodeHTML(code, "request")}${discordHTML()}</div>`);
+  btn.disabled = false; $("#note").value = ""; req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added"));
+  $("#send").insertAdjacentHTML("beforebegin", `<div class="ok"><div class="eye">Request sent</div><div class="code">${code}</div>${contactHTML(code, "request", v, contact)}${keepCodeHTML(code, "request")}</div>`);
   $("#sendMsg").textContent = "";
 };
 </script></body></html>

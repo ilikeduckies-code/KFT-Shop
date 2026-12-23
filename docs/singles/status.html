@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
-<style>.st{max-width:760px;padding:56px 28px 90px}.no{text-decoration:line-through;color:var(--mute)}</style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
+<style>.st{max-width:760px;padding:56px 28px 90px}.pre{white-space:pre-line;overflow-wrap:anywhere}.no{text-decoration:line-through;color:var(--mute)}</style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap st" id="app"></main>
 <script src="config.js"></script><script src="app.js"></script>
 <script>
@@ -32,12 +32,16 @@ async function show() {
     if (!l.dropped) { was += (now || 0) * l.qty; got += h; asked += l.qty; }
     const why = l.dropped ? "You removed this" : h === 0 ? `${vn} doesn't have this one` : h < l.qty ? `${vn} has ${h} of ${l.qty}` : "";
     return `<div class="line">${c && c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div class="${l.dropped || h === 0 ? "no" : ""}"><b>${esc(c ? label(c) : "Bulk cards")}</b><small>${c ? VER[l.ver] + " · " + c.s + " " + c.no : "Each under $1"} · ${l.qty}×</small>${why ? `<small><b>${why}</b></small>` : ""}${r && l.est != null && now != null && now !== l.est ? `<small>Was ${money(l.est)} when you sent it</small>` : ""}</div><span class="r">${now == null ? "—" : money(now * h)}</span>${r && open && !l.dropped && it.lines.filter(x => !x.dropped).length > 1 ? `<button class="rm" data-n="${l.n}">Remove</button>` : ""}</div>`; }).join("");
-  // The vendor is short and asked: confirm, trim or cancel. No reply by pickup counts as yes.
-  const ask = r && open && it.confirm === "asked" ? `<div class="ask"><h2>Still picking up?</h2>
-      <p>${vn} has <b>${got} of your ${asked} card${asked === 1 ? "" : "s"}</b>. New estimate <b>${money(tot)}</b> (was ${money(was)}).</p>
+  // The vendor confirmed what they have: confirm, trim or cancel. No reply by pickup counts as yes.
+  const ask = r && open && it.confirm === "asked" ? `<div class="ask"><h2>${got === asked ? "Your cards are ready to confirm" : "Still picking up?"}</h2>
+      <p>${vn} has <b>${got === asked ? (asked === 1 ? "your card" : `all ${asked} of your cards`) : `${got} of your ${asked} card${asked === 1 ? "" : "s"}`}</b>. ${got === asked ? `Estimate <b>${money(tot)}</b>.` : `New estimate <b>${money(tot)}</b> (was ${money(was)}).`}</p>
       <p class="note">${got ? `Remove any card you don't want anymore, then confirm. If you don't reply, ${vn} brings what they have.` : "None of the cards you still want are available, so there's nothing to pick up. Please cancel the request."}</p>
       <div class="btns">${got ? `<button class="btn" id="yes">Yes, I'll pick up</button>` : ""}<button class="btn ghost" id="cancel2">Cancel request</button></div></div>`
-    : r && open && it.confirm === "yes" ? `<div class="confirmed"><b>You confirmed pickup.</b> ${vn} is bringing ${got} card${got === 1 ? "" : "s"}. See you at game night.</div>` : "";
+    : r && open && it.confirm === "yes" ? `<div class="confirmed"><b>You confirmed pickup.</b> ${vn} is bringing ${got} card${got === 1 ? "" : "s"}. See you at pickup.</div>`
+    : r && open ? `<div class="confirmed"><b>Waiting for ${vn} to confirm your cards.</b> When they do, this page shows how many they have and you can confirm pickup.</div>` : "";
+  const notes = !r ? "" : (it.vendorNote ? `<div class="confirmed"><b>Note from ${vn}</b><br><span class="pre">${esc(it.vendorNote)}</span></div>` : "")
+    + (open ? `<label for="note">Your note to ${vn}</label><textarea id="note" rows="2" maxlength="300" placeholder="Like “played condition is fine”">${esc(it.note || "")}</textarea><div class="askrow"><button class="btn ghost small" id="saveNote">Save note</button><span class="note" id="noteMsg" role="status"></span></div>`
+      : it.note ? `<p class="note">Your note: <span class="pre">${esc(it.note)}</span></p>` : "");
   $("#app").innerHTML = `<div class="eye">${r ? "Card request" : "Selling to a vendor"} · ${esc(it.vendor || "")}</div><h1>${esc(it.code)}</h1>
     <p class="lead">${state}. ${it.status === "open" ? `Pickup ${pickupText(it) || (ev ? fmtDate(ev.date) + ", " + ev.time : it.event)} at Kung Fu Tea Huntington.` : ""}</p>
     ${it.status === "unfilled" ? `<div class="ask"><h2>Nothing to pick up</h2><p>${vn} doesn't have any of these cards right now, so this request is closed. You don't need to come in for it.</p><p class="note">Try again later, or join the Discord below to hear when cards come in.</p></div>` : ""}
@@ -45,8 +49,11 @@ async function show() {
     ${ask}<div style="margin-top:24px">${rows}</div>
     <div class="total"><span>${r ? "Estimate today" : "Their offer"}</span><span>${money(tot)}</span></div>
     <p class="note">${r ? "Market prices update daily until pickup; firm prices set by the vendor don't change. The vendor sets the final price at the table." : "Worked out from the vendor's rules when you sent it. They confirm the amount after checking condition."} <a href="pricing.html">How prices work</a></p>
-    ${it.status === "open" ? `<div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap"><button class="btn ghost" id="cancel">Cancel</button>${it.hasEmail ? '<button class="btn ghost" id="forget">Delete my email now</button>' : ""}</div>${keepCodeHTML(it.code, it.kind)}` : ""}${discordHTML()}`;
+    ${notes}
+    ${it.status === "open" ? `<div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap"><button class="btn ghost" id="cancel">Cancel</button>${it.hasEmail ? '<button class="btn ghost" id="forget">Delete my email now</button>' : ""}</div>${contactHTML(it.code, it.kind, { name: it.vendor || "the vendor", socials: it.socials }, it.contact)}${keepCodeHTML(it.code, it.kind)}` : discordHTML()}`;
   const cx = $("#cancel"); if (cx) cx.onclick = () => { if (!confirm("Cancel this? The vendor won't bring anything.")) return; API.cancel(it.code).then(show, e => alert(oops(e))); };
+  const sn = $("#saveNote"); if (sn) sn.onclick = () => { sn.disabled = true; $("#noteMsg").textContent = "Saving…";
+    API.setNote(it.code, $("#note").value).then(() => $("#noteMsg").textContent = `Saved. ${it.vendor || "The vendor"} sees it on their page.`, e => $("#noteMsg").textContent = oops(e)).then(() => sn.disabled = false); };
   const y = $("#yes"); if (y) y.onclick = () => API.confirmPickup(it.code).then(show, e => alert(oops(e)));
   const c2 = $("#cancel2"); if (c2) c2.onclick = () => $("#cancel").click();
   $$(".rm").forEach(b => b.onclick = () => { if (!confirm("Remove this card from your request?")) return; b.disabled = true;
