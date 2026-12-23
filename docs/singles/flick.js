@@ -1,9 +1,14 @@
 // Pick up a card from the list and drag or flick it into the request box. Mouse: grab and throw. Touch: hold briefly, then flick (so normal scrolling still works).
 // Cards have weight: they swing from the finger, and a slow or badly aimed flick falls to the bottom of the window, rocks, wiggles and hops back. A real throw that bounces into the box still counts.
+// Swinging the card in circles winds it up: it whirls on the finger and leaves up to 2.5 times as fast. The wind-up fades within a second or so of stopping.
 // Starting on a price button throws that version; starting on the picture throws the first version that has a price.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HOLD = 200, SLOP = 8, MIN = 800; // ms before touch picks up; px of wobble allowed; px/s toward the box that counts as a flick
 const GLIDE = 1500, FALL = 2600; // px/s²: a good throw glides, a bad one drops
+
+// Winding up: `w` is how far the finger has turned lately (radians, + is clockwise). turned() is the turn from one stretch of the path to the next; a sharp reversal is a shake, not a circle.
+export const turned = (ax, ay, bx, by) => { const a = Math.atan2(ax * by - ay * bx, ax * bx + ay * by); return Math.abs(a) > 2 ? 0 : a; };
+export const power = w => clamp((Math.abs(w) - 4) / 8, 0, 1); // the curve of a normal flick is well under 4
 
 // Does a card thrown from (x, y) at (vx, vy) reach box r before it sinks to `floor`?
 export function lands(x, y, vx, vy, r, floor, pad = 30) {
@@ -35,31 +40,39 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
     const r = d.face.getBoundingClientRect(), g = d.ghost = document.createElement("div");
     g.className = "card flick"; g.append(d.face.cloneNode(true)); g.insertAdjacentHTML("beforeend", `<span class="tagv">${d.btn.querySelector(".mv").innerHTML}</span>`);
     g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`; g.style.transformOrigin = `${d.x0 - r.left}px ${d.y0 - r.top}px`; // turns around the finger
-    document.body.append(g); d.face.classList.add("lifted"); d.rot = d.spin = 0;
+    document.body.append(g); d.face.classList.add("lifted"); d.rot = d.spin = d.wind = 0; d.bend = [d.px, d.py];
     d.off = [r.left + r.width / 2 - d.x0, r.top + r.height / 2 - d.y0]; d.size = [r.width, r.height];
     try { grid.setPointerCapture(d.pid); } catch {} // already let go
     hold(true, false); move();
     const me = d; // the card swings on the finger and settles, like something with weight
-    run(dt => { if (d !== me) return; d.spin += (150 * (calm ? 0 : clamp(speed()[0] * .0004, -.45, .45)) - 150 * d.rot - 8 * d.spin) * dt; d.rot += d.spin * dt; }, () => { if (d !== me) return true; hang(); });
+    run(dt => {
+      if (d !== me) return;
+      d.wind *= 1 - dt; if (calm) return;
+      const p = power(d.wind), full = Math.round(d.rot / (2 * Math.PI)) * 2 * Math.PI; // wound up it whirls with the finger, otherwise it hangs
+      d.spin += (150 * Math.max(0, 1 - 3 * p) * (clamp(speed()[0] * .0004, -.45, .45) + full - d.rot) + 8 * p * d.wind - 8 * d.spin) * dt; d.rot += d.spin * dt;
+    }, () => { if (d !== me) return true; hang(); });
   }
-  function speed() { // over the last 80 ms, so a card held still before letting go isn't a flick
-    const now = performance.now(), s = d.path.filter(p => now - p[2] < 80), a = s[0], b = s[s.length - 1];
+  function speed(ms = 80) { // over the last 80 ms, so a card held still before letting go isn't a flick
+    const now = performance.now(), s = d.path.filter(p => now - p[2] < ms), a = s[0], b = s[s.length - 1];
     if (!a || b[2] - a[2] < 8) return [0, 0];
     const k = 1000 / (b[2] - a[2]); return [clamp((b[0] - a[0]) * k, -4000, 4000), clamp((b[1] - a[1]) * k, -4000, 4000)];
   }
-  const hang = () => place(d.ghost, d.px - d.x0, d.py - d.y0, d.rot, 1.04);
+  const hang = () => place(d.ghost, d.px - d.x0, d.py - d.y0, d.rot, size());
+  const size = () => 1.04 + .1 * power(d.wind);
   function move() {
+    const x = d.px - d.bend[0], y = d.py - d.bend[1];
+    if (Math.hypot(x, y) > 12) { if (d.way) d.wind = clamp(d.wind + turned(...d.way, x, y), -16, 16); d.way = [x, y]; d.bend = [d.px, d.py]; }
     hang();
     const over = inside(visible()); if (over !== d.over) hold(true, d.over = over);
   }
   function release(cancelled) {
-    const { ghost: g, face, id, ver, rot, spin, px, py, off, size } = d, r = visible(), v = speed(), cos = Math.cos(rot), sin = Math.sin(rot);
+    const { ghost: g, face, id, ver, spin, px, py, off, size: wh } = d, rot = Math.atan2(Math.sin(d.rot), Math.cos(d.rot)), r = visible(), p1 = power(d.wind), s = size(), v = speed(p1 ? 45 : 80).map(n => n * (1 + 1.5 * p1)), cos = Math.cos(rot), sin = Math.sin(rot);
     const p = [px + off[0] * cos - off[1] * sin, py + off[0] * sin + off[1] * cos], home = [d.x0 + off[0], d.y0 + off[1]]; // middle of the card, now and at rest
     let hit = !cancelled && (inside(r) || lands(...p, ...v, r, innerHeight));
     d = null; hold(false);
     let done = false;
     const end = () => { if (done) return; done = true; face._back = null; face.classList.remove("lifted"); if (hit) { add(id, ver); g.animate({ opacity: [1, 0] }, { duration: 120 }).onfinish = () => g.remove(); } else g.remove(); };
-    const c = { p, v, rot, spin: spin + v[0] * .0012, s: 1.04, size }; // position, speed, angle, turning speed, scale
+    const c = { p, v, rot, spin: spin + v[0] * .0012, s, size: wh }; // position, speed, angle, turning speed, scale
     const draw = () => { place(g, c.p[0] - home[0], c.p[1] - home[1], c.rot, c.s); return done; };
     if (calm) return end();
     g.style.transformOrigin = "50% 50%"; draw();
@@ -77,7 +90,7 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
     run(dt => {
       if (!from) {
         c.v[1] += GLIDE * dt; c.p[0] += c.v[0] * dt; c.p[1] += c.v[1] * dt; c.rot += c.spin * dt;
-        if (!r || c.p[0] > r.left - 30 && c.p[0] < r.right + 30 && c.p[1] > r.top - 30 && c.p[1] < r.bottom + 30) { from = gap(c, to) || 1; turn = c.rot; }
+        if (!r || c.p[0] > r.left - 30 && c.p[0] < r.right + 30 && c.p[1] > r.top - 30 && c.p[1] < r.bottom + 30) { from = gap(c, to) || 1; turn = c.rot; c.v = c.v.map(n => clamp(n, -4000, 4000)); } // a wound-up card must not shoot past the box
       } else { spring(c, to, 190, dt); const f = clamp(gap(c, to) / from, 0, 1); c.s = .28 + .76 * f; c.rot = turn * f; }
     }, () => { if (from && gap(c, to) < 14) end(); return draw(); });
   }
@@ -97,6 +110,7 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
       for (const [a, b] of [[-w, -h], [w, -h], [w, h], [-w, h]]) {
         const rx = (a * cos - b * sin) / 2, ry = (a * sin + b * cos) / 2, x = c.p[0] + rx, y = c.p[1] + ry;
         if (y > ground) { bump(rx, ry, 0, -1, y - ground); onBar ||= ground < innerHeight; }
+        if (y < -innerHeight) bump(rx, ry, 0, 1, -innerHeight - y); // a hard throw straight up comes back in time
         if (x < 0) bump(rx, ry, 1, 0, -x); else if (x > innerWidth) bump(rx, ry, -1, 0, x - innerWidth);
       }
       got = banked(...c.p, thrown, r, onBar);
