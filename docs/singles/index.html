@@ -402,6 +402,9 @@ let splash = null; import("./splash.js?v=759d76a7").then(m => splash = m.splash)
 // Plays on the line just added; `from` is where it was in the list, so only the lines it passed slide down.
 function arrive(from) {
   const [top, ...rest] = $$("#lines .line"), bar = $("#mbar"); top.classList.add("new");
+  // The whole box glows once, so an add shows however far down a long list you are.
+  const glow = (ring, soft) => `0 0 0 4px rgba(95,160,103,${ring}), 0 0 22px rgba(95,160,103,${ring}), inset 0 0 34px rgba(95,160,103,${soft})`;
+  target().animate({ boxShadow: [glow(0, 0), glow(.6, .3), glow(0, 0)], offset: [0, .25, 1] }, { duration: 550, delay: CALM ? 0 : 130, easing: "ease-out" });
   if (CALM || !splash) return;
   rest.slice(0, from).forEach(l => l.animate({ transform: [`translateY(${-top.offsetHeight}px)`, "none"] }, { duration: 260, easing: "cubic-bezier(.23,1,.32,1)" }));
   if (PHONE.matches) splash(bar); else { top.classList.add("hit"); splash(top); }
