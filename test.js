@@ -34,10 +34,12 @@ assert.ok(mat.game === "Accessories" && inGame(mat, "Riftbound") && inGame(mat, 
 console.log("ok 3");
 
 // Flicking a singles card: which throws reach the request box (docs/singles/flick.js).
-import("data:text/javascript," + encodeURIComponent(require("fs").readFileSync(require("path").join(__dirname, "docs/singles/flick.js"), "utf8"))).then(({ lands }) => {
+import("data:text/javascript," + encodeURIComponent(require("fs").readFileSync(require("path").join(__dirname, "docs/singles/flick.js"), "utf8"))).then(({ lands, banked }) => {
   const box = { left: 900, right: 1200, top: 100, bottom: 900 }, bar = { left: 0, right: 375, top: 750, bottom: 812 };
   assert.ok(lands(170, 240, 2000, 0, box, 900) && lands(170, 700, 2000, -200, box, 900) && lands(100, 300, 50, 1200, bar, 812)); // good throws, computer and phone
   for (const [vx, vy] of [[700, 0], [-2000, 0], [0, 2000], [900, -3000]]) assert.ok(!lands(170, 240, vx, vy, box, 900)); // slow, away, down, too steep
   for (const vy of [-1500, 100]) assert.ok(!lands(100, 300, 0, vy, bar, 812)); // phone: thrown up, or just let go
+  assert.ok(banked(box.left + 50, 300, 2000, box) && banked(100, 600, 1200, bar, true)); // bounced into the box, or came down on the phone bar
+  assert.ok(!banked(box.left - 50, 300, 2000, box) && !banked(box.left + 50, 300, 700, box) && !banked(100, 600, 100, bar, true)); // beside it, or only dropped
   console.log("ok flick");
 });

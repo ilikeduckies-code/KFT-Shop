@@ -1,5 +1,5 @@
 // Pick up a card from the list and drag or flick it into the request box. Mouse: grab and throw. Touch: hold briefly, then flick (so normal scrolling still works).
-// Cards have weight: they swing from the finger, and a slow or badly aimed flick falls to the bottom of the window, rocks, wiggles and hops back.
+// Cards have weight: they swing from the finger, and a slow or badly aimed flick falls to the bottom of the window, rocks, wiggles and hops back. A real throw that bounces into the box still counts.
 // Starting on a price button throws that version; starting on the picture throws the first version that has a price.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HOLD = 200, SLOP = 8, MIN = 800; // ms before touch picks up; px of wobble allowed; px/s toward the box that counts as a flick
@@ -17,6 +17,9 @@ export function lands(x, y, vx, vy, r, floor, pad = 30) {
   }
   return false;
 }
+
+// Does a card that missed end up in box r after all, at (x, y)? Only if it was really thrown, not just dropped. onBar: it came down on the phone's bar, which is the box and the floor in one.
+export const banked = (x, y, thrown, r, onBar) => thrown >= MIN && (onBar || (x > r.left && x < r.right && y > r.top && y < r.bottom));
 
 // box(): the element to throw at. hold(on, over): a card was picked up / is over the box / was let go. add(id, ver): put it in the request. floor(): where dropped cards land. spot(): where good throws end up.
 export function flick(grid, { box, hold, add, floor, spot, calm }) {
@@ -52,7 +55,7 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
   function release(cancelled) {
     const { ghost: g, face, id, ver, rot, spin, px, py, off, size } = d, r = visible(), v = speed(), cos = Math.cos(rot), sin = Math.sin(rot);
     const p = [px + off[0] * cos - off[1] * sin, py + off[0] * sin + off[1] * cos], home = [d.x0 + off[0], d.y0 + off[1]]; // middle of the card, now and at rest
-    const hit = !cancelled && (inside(r) || lands(...p, ...v, r, innerHeight));
+    let hit = !cancelled && (inside(r) || lands(...p, ...v, r, innerHeight));
     d = null; hold(false);
     let done = false;
     const end = () => { if (done) return; done = true; face._back = null; face.classList.remove("lifted"); if (hit) { add(id, ver); g.animate({ opacity: [1, 0] }, { duration: 120 }).onfinish = () => g.remove(); } else g.remove(); };
@@ -62,25 +65,25 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
     g.style.transformOrigin = "50% 50%"; draw();
     setTimeout(end, hit ? 2500 : 6000); // always finishes, even if the browser pauses the animation
     if (hit) { face.classList.remove("lifted"); intoBox(c, r, spot(), draw, end); }
-    else { face._back = end; const back = () => goHome(c, face, home, draw, end); cancelled ? back() : drop(c, () => wiggle(c, draw, back), draw); }
+    else { face._back = end; const back = () => goHome(c, face, home, draw, end); cancelled ? back() : drop(c, () => wiggle(c, draw, back), draw, () => { hit = true; face._back = null; face.classList.remove("lifted"); intoBox(c, null, spot(), draw, end); }); }
   }
   // A spring pulling c.p to `to`, starting at the speed it already has.
   const spring = (c, to, k, dt) => { const damp = 1.64 * Math.sqrt(k); for (const i of [0, 1]) { c.v[i] += (k * (to[i] - c.p[i]) - damp * c.v[i]) * dt; c.p[i] += c.v[i] * dt; } };
   const gap = (c, to) => Math.hypot(to[0] - c.p[0], to[1] - c.p[1]);
 
-  // Good throw: glides to the box, then shrinks into the list (`to` is the first line, where new cards appear).
+  // Good throw: glides to the box, then shrinks into the list (`to` is the first line, where new cards appear). No r: it is there already.
   function intoBox(c, r, to, draw, end) {
     let from = 0, turn = 0;
     run(dt => {
       if (!from) {
         c.v[1] += GLIDE * dt; c.p[0] += c.v[0] * dt; c.p[1] += c.v[1] * dt; c.rot += c.spin * dt;
-        if (c.p[0] > r.left - 30 && c.p[0] < r.right + 30 && c.p[1] > r.top - 30 && c.p[1] < r.bottom + 30) { from = gap(c, to) || 1; turn = c.rot; }
+        if (!r || c.p[0] > r.left - 30 && c.p[0] < r.right + 30 && c.p[1] > r.top - 30 && c.p[1] < r.bottom + 30) { from = gap(c, to) || 1; turn = c.rot; }
       } else { spring(c, to, 190, dt); const f = clamp(gap(c, to) / from, 0, 1); c.s = .28 + .76 * f; c.rot = turn * f; }
     }, () => { if (from && gap(c, to) < 14) end(); return draw(); });
   }
-  // Bad throw: a stiff card falling in the window. Its corners hit the floor and the sides, so it bounces, tips and rocks until it lies still.
-  function drop(c, then, draw) {
-    const [w, h] = c.size, inertia = (w * w + h * h) / 12; let still = 0, t = 0;
+  // Bad throw: a stiff card falling in the window. Its corners hit the floor and the sides, so it bounces, tips and rocks until it lies still, or bounces into the box (`caught`).
+  function drop(c, then, draw, caught) {
+    const [w, h] = c.size, inertia = (w * w + h * h) / 12; let still = 0, t = 0, got = false; const thrown = Math.hypot(...c.v);
     const bump = (rx, ry, nx, ny, deep) => { // corner (rx, ry) from the middle is `deep` px past a surface that pushes along (nx, ny)
       c.p[0] += nx * deep * .4; c.p[1] += ny * deep * .4;
       const vx = c.v[0] - c.spin * ry, vy = c.v[1] + c.spin * rx, into = vx * nx + vy * ny; if (into > 0) return;
@@ -88,16 +91,17 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
       const j = -(1 + (into < -120 ? .32 : 0)) * into / ease(nx, ny), along = -vx * ny + vy * nx; push(nx, ny, j); push(-ny, nx, clamp(-along / ease(-ny, nx), -.35 * j, .35 * j));
     };
     run(dt => {
-      if (still > .15) return; t += dt;
+      if (got || still > .15) return; t += dt;
       c.v[1] += FALL * dt; c.p[0] += c.v[0] * dt; c.p[1] += c.v[1] * dt; c.rot += c.spin * dt; c.s += (1 - c.s) * .02;
-      const cos = Math.cos(c.rot), sin = Math.sin(c.rot), ground = floor();
+      const cos = Math.cos(c.rot), sin = Math.sin(c.rot), ground = floor(), r = visible(); let onBar = false;
       for (const [a, b] of [[-w, -h], [w, -h], [w, h], [-w, h]]) {
         const rx = (a * cos - b * sin) / 2, ry = (a * sin + b * cos) / 2, x = c.p[0] + rx, y = c.p[1] + ry;
-        if (y > ground) bump(rx, ry, 0, -1, y - ground);
+        if (y > ground) { bump(rx, ry, 0, -1, y - ground); onBar ||= ground < innerHeight; }
         if (x < 0) bump(rx, ry, 1, 0, -x); else if (x > innerWidth) bump(rx, ry, -1, 0, x - innerWidth);
       }
+      got = banked(...c.p, thrown, r, onBar);
       still = t > 3 ? 1 : Math.hypot(...c.v) < 25 && Math.abs(c.spin) < .25 && c.p[1] > ground - Math.hypot(w, h) / 2 - 5 ? still + dt : 0;
-    }, () => { if (still > .15) { draw(); then(); return true; } return draw(); });
+    }, () => { if (got) { draw(); caught(); return true; } if (still > .15) { draw(); then(); return true; } return draw(); });
   }
   // On the ground: lies still a moment, then a short shake, tipping from one bottom corner to the other.
   function wiggle(c, draw, then) {

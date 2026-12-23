@@ -411,7 +411,7 @@ function arrive(from) {
 }
 // On a phone the request box is far down the page, so cards are thrown at the bar along the bottom instead.
 const PHONE = matchMedia("(max-width:900px)"), target = () => PHONE.matches ? $("#mbar") : $("#panel");
-import("./flick.js?v=6476df19").then(m => m.flick($("#grid"), { box: target, add, calm: CALM, spot: () => { if (PHONE.matches) return [70, innerHeight - 25]; const r = $("#lines").getBoundingClientRect(); return [r.left + 20, r.top + 36]; }, floor: () => PHONE.matches && !$("#mbar").hidden ? $("#mbar").getBoundingClientRect().top : innerHeight, hold(on, over) {
+import("./flick.js?v=61d09695").then(m => m.flick($("#grid"), { box: target, add, calm: CALM, spot: () => { if (PHONE.matches) return [70, innerHeight - 25]; const r = $("#lines").getBoundingClientRect(); return [r.left + 20, r.top + 36]; }, floor: () => PHONE.matches && !$("#mbar").hidden ? $("#mbar").getBoundingClientRect().top : innerHeight, hold(on, over) {
   document.documentElement.classList.toggle("holding", on);
   [$("#mbar"), $("#panel")].forEach(b => { b.classList.toggle("catch", on && b === target()); b.classList.toggle("over", !!over && b === target()); });
   if (on && PHONE.matches) { $("#mbar").hidden = false; $("#mbarN").textContent = "Flick it here to add"; } else if (!on) draw();
