@@ -175,7 +175,8 @@ let shop = null, shopKeys = null, VENDORS = []; const STOCK = {};
 const vendorNow = () => VENDORS.find(v => v.id === $("#vendor").value);
 const notSold = () => { const v = vendorNow(); return v && v.showcaseOnly ? req.filter(r => !showcaseOf(v.id, STOCK[v.id]).some(x => x.id === r.id && x.ver === r.ver)) : []; };
 const firmOf = (c, v) => { const x = (STOCK[$("#vendor").value] || []).find(r => r.id === c.id && r.ver === v && r.price != null); return x ? x.price : null; };
-const priceOf = (c, v) => firmOf(c, v) ?? cadOf(c, v);
+const minNow = () => (vendorNow() || {}).minPrice;
+const priceOf = (c, v) => firmOf(c, v) ?? atLeast(cadOf(c, v), minNow());
 const keepCart = () => localStorage.setItem(CART, JSON.stringify(req));
 
 loadCards().then(() => {
@@ -183,27 +184,6 @@ loadCards().then(() => {
   // Hero fan: a vendor's three most valuable portrait cards (market price), top card in the middle; else three showcase-rarity cards from the set.
   // Which foil a printing gets in the hero (guessed from the version name).
   const foilOf = c => /signature/i.test(c.v) ? "gold" : /metal/i.test(c.v) ? "metal" : /overnumbered/i.test(c.v) ? "glyph" : /alternate|special|ultimate|full art/i.test(c.v) ? "sparkle" : "rainbow";
-  // Glyph shapes, each in a 20x20 box; every hero card draws its foil from 3 picked at random.
-  const GLYPHS = [
-    "<polygon points='10,1 12.12,7.09 18.56,7.22 13.42,11.11 15.29,17.28 10,13.6 4.71,17.28 6.58,11.11 1.44,7.22 7.88,7.09'/>", // star
-    "<path d='M9 1a9 9 0 1 0 10 13 7.5 7.5 0 1 1-10-13z'/>", // moon
-    "<circle cx='10' cy='10' r='4'/><circle cx='10' cy='10' r='7.5' fill='none' stroke='black' stroke-width='3' stroke-dasharray='1.6 3.11'/>", // sun
-    "<path d='M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0z'/>", // sparkle
-    "<polygon points='10,0 17,10 10,20 3,10'/>", // diamond
-    "<polygon points='12,0 3,11 9,11 7,20 17,8 11,8'/>", // bolt
-    "<path d='M10 18C-4 8 4-2 10 5C16-2 24 8 10 18z'/>", // heart
-    "<circle cx='10' cy='10' r='5'/><ellipse cx='10' cy='10' rx='9.5' ry='3' fill='none' stroke='black' stroke-width='1.5' transform='rotate(-20 10 10)'/>", // planet
-    "<circle cx='10' cy='5' r='3.5'/><circle cx='15' cy='10' r='3.5'/><circle cx='10' cy='15' r='3.5'/><circle cx='5' cy='10' r='3.5'/>" // flower
-  ];
-  const BBT = [ // bubble tea glyphs: every card gets at least one
-    "<path d='M4 7h12l-1.5 12.5h-9z' fill='none' stroke='black' stroke-width='1.6'/><path d='M3 6.2h14M11 6.5L13.5 0' stroke='black' stroke-width='1.8'/><circle cx='8' cy='16.6' r='1.3'/><circle cx='11.2' cy='16.9' r='1.3'/><circle cx='9.6' cy='13.9' r='1.3'/><circle cx='12.4' cy='14.2' r='1.1'/>", // cup with straw and pearls
-    "<circle cx='6' cy='7' r='2.8'/><circle cx='13' cy='6' r='2.8'/><circle cx='10' cy='12' r='2.8'/><circle cx='4' cy='14.5' r='2.8'/><circle cx='15' cy='13.5' r='2.8'/>", // tapioca pearls
-    "<path d='M2 18C2 6 10 2 18 2C18 10 14 18 2 18z'/>" // tea leaf
-  ];
-  const mix = a => a.slice().sort(() => Math.random() - 0.5); // shortcut: biased shuffle, fine for decoration
-  const glyphFoil = () => { const t = mix(BBT)[0], [a, b, c] = mix([t, ...mix([...GLYPHS, ...BBT].filter(x => x !== t)).slice(0, 2)]);
-    const g = (x, sx, sy, k) => `<g transform='translate(${sx} ${sy}) scale(${k})'>${x}</g>`;
-    return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'>${g(a, 3, 3, 0.9)}${g(b, 34, 22, 0.6)}${g(c, 8, 38, 0.7)}${g(a, 44, 46, 0.35)}<circle cx='54' cy='6' r='1'/><circle cx='30' cy='52' r='.8'/></svg>`)}")`; };
   // Hero: one fan per vendor with at least 3 showable cards (picture, price, not a rune), best 3 by market price, top card in the middle.
   // Arrows or a click on a faded fan switch vendor; the old fan's cards get tossed behind the headline. No vendor qualifies: 3 showcase cards from the set.
   const stage = $("#fan"), hero = $(".hero");
@@ -287,14 +267,14 @@ loadCards().then(() => {
     if (to !== at && front && front.classList.contains("on")) toss(front);
     at = to;
     fans.forEach((f, k) => { const d = (k - at + n) % n; f.className = "fan " + (d === 0 ? "on" : n > 1 && d === 1 ? "next" : n > 1 && d === n - 1 ? "prev" : "off"); f.setAttribute("aria-hidden", d !== 0); });
-    const { head, three } = LIST[at];
-    $("#fanHead").textContent = head;
+    const { head, three, v } = LIST[at];
+    $("#fanHead").innerHTML = esc(head) + reliableHTML(v);
     $("#fanTag").textContent = [three[1], three[0], three[2]].filter(Boolean).map(({ c, ver }) => `${c.n.split(",")[0]} ${money(cadOf(c, ver))}`).join(" · ");
   };
   const drawFan = vs => { if (stage.querySelector("img")) return;
     const showable = v => showcaseOf(v.id, STOCK[v.id]).map(x => ({ c: card(x.id), ver: x.ver })).filter(x => x.c && x.c.img && !isLand(x.c) && cadOf(x.c, x.ver) != null).sort((a, b) => cadOf(b.c, b.ver) - cadOf(a.c, a.ver));
     let list = vs.map(v => [v, showable(v)]).filter(([, own]) => own.length >= 3).sort((a, b) => b[1].length - a[1].length)
-      .map(([v, own]) => ({ head: `Top cards in ${v.name}'s showcase`, three: [own[1], own[0], own[2]] }));
+      .map(([v, own]) => ({ head: `Top cards in ${v.name}'s showcase`, v, three: [own[1], own[0], own[2]] }));
     if (!list.length) { const pick = DATA.cards.filter(c => c.img && c.r === "Showcase" && !/signature/i.test(c.v) && cadOf(c, "F") >= 5 && cadOf(c, "F") <= 60).sort((a, b) => cadOf(b, "F") - cadOf(a, "F"));
       list = [{ head: "Today's market estimate", three: [pick[4], pick[0], pick[9]].filter(Boolean).map(c => ({ c, ver: "F" })) }]; }
     LIST = list.length === 2 ? [...list, ...list] : list; // 2 vendors: repeat (A,B,A,B) so a ghost sits on each side of the front fan
@@ -319,8 +299,8 @@ loadCards().then(() => {
   $("#sets").onclick = e => { const b = e.target.closest(".chip"); if (!b) return; setF = b.dataset.s; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x === b)); run(); };
   run(); draw();
   ticker(c => { $("#q").value = c.n; setF = ""; $$(".chip", $("#sets")).forEach(x => x.setAttribute("aria-pressed", x.dataset.s === "")); run(); $("#find").scrollIntoView({ behavior: CALM ? "auto" : "smooth" }); });
-  API.vendors().then(async vs => { VENDORS = vs = vs.sort((a, b) => a.showcaseOnly - b.showcaseOnly); // showcase-only vendors last, so the default vendor takes any card
-    $("#vendor").innerHTML = vs.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join("");
+  API.vendors().then(async vs => { VENDORS = vs;
+    $("#vendor").innerHTML = vs.map(v => `<option value="${v.id}">${esc(v.name)}${v.reliable ? " · Reliable" : ""}</option>`).join("");
     await Promise.all(vs.map(v => API.stock(v.id).then(s => STOCK[v.id] = s, () => STOCK[v.id] = [])));
     drawFan(vs);
     const tabs = vs.map(v => [v, showcaseOf(v.id, STOCK[v.id]).length]).filter(([, n]) => n);
@@ -329,7 +309,7 @@ loadCards().then(() => {
       $("#shops").onclick = e => { const b = e.target.closest(".tab"); if (!b) return; shop = b.dataset.v || null; $$(".tab", $("#shops")).forEach(x => x.setAttribute("aria-selected", x === b));
         if (shop) $("#vendor").value = shop;
         const v = vs.find(x => x.id === shop);
-        $("#shopNote").hidden = !shop; if (shop) $("#shopNote").innerHTML = `Cards ${esc(v.name)} has listed. A <b>firm</b> price is set by the vendor and doesn't follow the market.`;
+        $("#shopNote").hidden = !shop; if (shop) $("#shopNote").innerHTML = `${reliableHTML(v)}Cards ${esc(v.name)} has listed. A <b>firm</b> price is set by the vendor and doesn't follow the market.`;
         run(); }; }
     const go = new URLSearchParams(location.search), to = go.get("showcase") || go.get("vendor"); // from a button on the Vendors page
     if (vs.some(v => v.id === to)) { $("#vendor").value = to; const b = go.has("showcase") && $$(".tab", $("#shops")).find(b => b.dataset.v === to);
@@ -352,7 +332,7 @@ function more() {
   const next = results.slice(shown, shown + 48); shown += next.length;
   $("#grid").insertAdjacentHTML("beforeend", next.map(c => `<div class="card" data-id="${c.id}">${faceHTML(c)}
     <div class="nm" title="${esc(c.n)}">${esc(c.n)}</div>${c.v ? `<div class="meta" title="${esc(c.v)}">${esc(c.v)}</div>` : ""}<div class="meta" title="${esc(setLine(c))}">${esc(setLine(c))}</div>
-    <div class="vers">${versionsOf(c).filter(v => !shopKeys || shopKeys.has(c.id + v)).map(v => { const p = priceOf(c, v), f = firmOf(c, v) != null; return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(f ? "Firm price set by the vendor" : priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}"><span class="mv">${VER[v]}${f ? " · firm" : ""}<b>${p == null ? "No price" : money(p)}</b></span></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
+    <div class="vers">${versionsOf(c).filter(v => !shopKeys || shopKeys.has(c.id + v)).map(v => { const p = priceOf(c, v), f = firmOf(c, v) != null, m = !f && p !== cadOf(c, v); return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(f ? "Firm price set by the vendor" : m ? `This vendor's minimum price. ${priceMath(c, v)}` : priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}"><span class="mv">${VER[v]}${f ? " · firm" : m ? " · min" : ""}<b>${p == null ? "No price" : money(p)}</b></span></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
   const rest = results.length - shown; $("#more").hidden = !rest;
   $("#more").textContent = rest > 48 ? `Show 48 more · ${rest} left` : `Show the last ${rest}`;
 }
@@ -401,6 +381,7 @@ function draw() {
   if (v && v.showcaseOnly) $("#vendorNote").innerHTML = (bad ? `<b class="off">${esc(v.name)} doesn't sell ${bad} of your ${all} card${all === 1 ? "" : "s"}.</b> ` : "") + `${esc(v.name)} only sells the cards in their showcase.`
     + (bad ? ` Pick another vendor, or <button type="button" class="link" id="dropOff">remove what they don't sell</button>` : "");
   else if (v) $("#vendorNote").innerHTML = `<b>This is a request, not a guarantee.</b> ${esc(v.name)} hasn't listed their full inventory here, so the cards you ask for may not be in stock.`;
+  if (v && v.reliable) $("#vendorNote").insertAdjacentHTML("afterbegin", reliableHTML(v));
   $("#lines").innerHTML = req.length ? req.map((r, i) => { const c = card(r.id), p = priceOf(c, r.ver); tot += (p || 0) * r.qty;
     return `<div class="line">${c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(c.n)}</b><small>${esc(c.v ? c.v + " · " : "")}${VER[r.ver]} · ${esc(c.s)} ${esc(c.no)}${off.includes(r) ? "<br><b class='off'>Not sold by this vendor</b>" : ""}</small>
       <span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One fewer">−</button>${r.qty}<button type="button" data-i="${i}" data-d="1" aria-label="One more">+</button></span></div>

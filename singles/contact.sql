@@ -8,6 +8,18 @@ alter table orders add column if not exists vendor_note text check (length(vendo
 grant select (contact, note, vendor_note) on orders to authenticated;  -- vendors read only listed columns
 grant update (vendor_note) on orders to authenticated;                 -- vendor RLS policy "vendor closes orders" already limits rows
 
+-- Minimum price per card (the vendor sets it; each request keeps the one it was sent with) and the Reliable badge.
+-- Only Kung Fu Tea switches the badge on, here in SQL (vendors get no update grant on it): update vendors set reliable = true where id = 'j3';
+alter table vendors add column if not exists min_price numeric(6,2) check (min_price > 0 and min_price <= 10);
+alter table vendors add column if not exists reliable boolean not null default false;
+alter table orders add column if not exists min_price numeric(6,2);
+grant select (min_price, reliable), update (min_price) on vendors to authenticated;
+grant select (min_price) on orders to authenticated;
+create or replace view vendors_public as
+  select id, name, blurb, buying, terms_text, terms_pays, terms_condition, default_pay_type, default_pay_value, collectr, socials, showcase_only, min_price, reliable from vendors where active;
+grant select on vendors_public to anon, authenticated;
+revoke insert, update, delete, truncate on vendors_public from anon, authenticated;
+
 -- Player (by code): add another note while the request is open. Notes are dated and added below the last one, never replaced, so the vendor sees them all.
 alter table orders drop constraint if exists orders_note_check; alter table orders add constraint orders_note_check check (length(note) <= 1500);
 drop function if exists set_note(text, text);
@@ -32,7 +44,7 @@ CREATE OR REPLACE FUNCTION public.place_order(p_kind text, p_vendor text, p_nick
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare c text; i int := 0; l jsonb; fp numeric; h json := current_setting('request.headers', true)::json; v_who text;
+declare c text; i int := 0; l jsonb; fp numeric; mp numeric; h json := current_setting('request.headers', true)::json; v_who text;
 begin
   if p_kind not in ('request','sell') then raise exception 'kind'; end if;
   if p_event < current_date or p_event > current_date + 60 then raise exception 'bad date'; end if;
@@ -65,7 +77,8 @@ begin
       (select string_agg(substr('23456789ABCDEFGHJKMNPQRSTUVWXYZ', 1 + (get_byte(b, k) % 31), 1), '') from (select extensions.gen_random_bytes(6) b) x, generate_series(0, 5) k);
     exit when not exists (select 1 from orders where code = c);
   end loop;
-  insert into orders (code, kind, vendor_id, nickname, event_date, other_day, pickup_time, contact, note) values (c, p_kind, p_vendor, left(trim(p_nick), 30), p_event, coalesce(p_other_day, false), p_time, p_contact, case when p_kind = 'request' then nullif(left(trim(p_note), 300), '') end);
+  if p_kind = 'request' then select v.min_price into mp from vendors v where v.id = p_vendor; end if;
+  insert into orders (code, kind, vendor_id, nickname, event_date, other_day, pickup_time, contact, min_price, note) values (c, p_kind, p_vendor, left(trim(p_nick), 30), p_event, coalesce(p_other_day, false), p_time, p_contact, mp, case when p_kind = 'request' then nullif(left(trim(p_note), 300), '') end);
   for l in select * from jsonb_array_elements(p_lines) loop
     i := i + 1;
     -- Only sell offers can have a line without a card (the bulk pile). NaN prices fail the range too.
@@ -74,7 +87,7 @@ begin
     fp := null;
     if p_kind = 'request' then select s.price into fp from vendor_stock s where s.vendor_id = p_vendor and s.card_id = (l->>'id')::int and s.ver = coalesce(l->>'ver', 'N'); end if;
     insert into order_lines (code, n, card_id, ver, qty, est, why, name, firm) values (c, i, (l->>'id')::int, coalesce(l->>'ver', 'N'), (l->>'qty')::int,
-      coalesce(fp, (l->>'est')::numeric), left(l->>'why', 200),
+      coalesce(fp, case when l->>'est' is not null then greatest((l->>'est')::numeric, mp) end), left(l->>'why', 200), -- greatest() skips a null minimum
       left(regexp_replace(l->>'name', '[\r\n`*_~|<>@#]', '', 'g'), 80), fp is not null); -- plain text only: no Discord formatting or pings
   end loop;
   if nullif(trim(p_email), '') is not null then insert into order_contacts values (c, lower(trim(p_email))); end if;
@@ -90,7 +103,7 @@ CREATE OR REPLACE FUNCTION public.get_order(p_code text)
  SET search_path TO 'public'
 AS $function$
   select jsonb_build_object('code', o.code, 'kind', o.kind, 'vendorId', o.vendor_id, 'vendor', v.name, 'nickname', o.nickname, 'event', o.event_date,
-    'otherDay', o.other_day, 'time', o.pickup_time, 'status', o.status, 'confirm', o.confirm, 'askedAt', o.asked_at, 'repliedAt', o.replied_at, 'contact', o.contact, 'socials', v.socials, 'note', o.note, 'vendorNote', o.vendor_note,
+    'otherDay', o.other_day, 'time', o.pickup_time, 'status', o.status, 'confirm', o.confirm, 'askedAt', o.asked_at, 'repliedAt', o.replied_at, 'contact', o.contact, 'socials', v.socials, 'minPrice', o.min_price, 'reliable', v.reliable, 'note', o.note, 'vendorNote', o.vendor_note,
     'hasEmail', exists (select 1 from order_contacts k where k.code = o.code),
     'lines', (select jsonb_agg(jsonb_build_object('n', l.n, 'id', l.card_id, 'ver', l.ver, 'qty', l.qty, 'est', l.est, 'why', l.why, 'bring', l.bring,
                 'have', line_have(l), 'set', l.have is not null or not l.bring, 'dropped', l.dropped, 'name', l.name, 'firm', l.firm) order by l.n) from order_lines l where l.code = o.code))

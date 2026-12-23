@@ -13,6 +13,7 @@
 .vspec{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;border:2px solid var(--g3);background:var(--paper)}
 .vspec>*{margin:0;padding:12px 18px;border-top:1px solid var(--line)}
 .vspec>.vs-h{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--g3);color:#fff;border:0;padding:14px 18px}
+.vs-h .seal{width:54px}.vs-h>span:first-child{display:flex;align-items:center;gap:12px}.vs-h small{display:block;margin-top:3px;font:500 12px Oswald,sans-serif;letter-spacing:.1em;color:#cfe3c8}
 .vs-tag{font:500 11px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;background:var(--cream);color:var(--g3);padding:3px 8px}
 html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 .vs-about.mute{color:var(--mute);font-style:italic}
@@ -74,11 +75,11 @@ function signIn() {
   // Every band is always rendered (even empty) so the subgrid rows stay matched across cards.
   const fact = (k, x) => x ? `<dt>${k}</dt><dd>${esc(x)}</dd>` : "";
   API.vendors().then(vs => $("#vlist").innerHTML = vs.map(v => `<article class="vspec">
-    <h3 class="vs-h">${esc(v.name)}${v.buying ? '<span class="vs-tag">Buying</span>' : ""}</h3>
+    <h3 class="vs-h"><span${v.reliable ? ` title="${RELIABLE}"` : ""}>${sealHTML(v)}<span>${esc(v.name)}${v.reliable ? "<small>Reliable</small>" : ""}</span></span>${v.buying ? '<span class="vs-tag">Buying</span>' : ""}</h3>
     <p class="vs-about${v.blurb ? "" : " mute"}">${esc(v.blurb || "No description yet.")}</p>
-    <dl class="vs-facts">${fact("Sells", v.showcaseOnly ? "Showcase cards only" : "")}${fact("Pays", v.terms.pays)}${fact("Condition", v.terms.condition)}</dl>
+    <dl class="vs-facts">${fact("Sells", v.showcaseOnly ? "Showcase cards only" : "")}${fact("Minimum", v.minPrice ? money(v.minPrice) + " a card" : "")}${fact("Pays", v.terms.pays)}${fact("Condition", v.terms.condition)}</dl>
     <div class="vs-soc">${socialsHTML(v)}</div>
-    <div class="vs-acts"><a class="btn" href="index.html?${v.showcaseOnly ? "showcase" : "vendor"}=${encodeURIComponent(v.id)}#find">${v.showcaseOnly ? "See showcase" : "Request cards"}</a>${v.buying ? '<a class="btn ghost" href="sell.html">Sell to them</a>' : "<span></span>"}</div></article>`).join("") || '<p class="empty">No vendors yet.</p>',
+    <div class="vs-acts"><a class="btn" href="index.html?${v.showcaseOnly ? "showcase" : "vendor"}=${encodeURIComponent(v.id)}#find">${v.showcaseOnly ? "See showcase" : "Request cards"}</a>${v.buying ? '<a class="btn ghost" href="sell.html">Sell to them</a>' : "<span></span>"}</div></article>`).join("") + (vs.some(v => v.reliable) ? `<p class="note" style="grid-column:1/-1">${RELIABLE}</p>` : "") || '<p class="empty">No vendors yet.</p>',
     () => $("#vlist").innerHTML = '<p class="empty">Couldn\'t load the vendor list. Try again in a minute.</p>');
 }
 async function start() {
@@ -94,7 +95,7 @@ async function start() {
 const TABS = [["requests", "Requests"], ["sells", "Buy offers"], ["showcase", "Showcase"], ["buylist", "Buy list"], ["rules", "Buy rules"], ["terms", "Terms & settings"], ["history", "History"]];
 function render() {
   const openR = d.requests.filter(r => r.vendorId === me.id && r.status === "open").length, openS = d.sells.filter(r => r.vendorId === me.id && r.status === "open").length;
-  $("#app").innerHTML = `<div class="head"><div><div class="eye">Vendor · ${esc(me.name)}</div><h1 style="margin-bottom:0">Your table</h1></div>
+  $("#app").innerHTML = `<div class="head"><div><div class="eye">Vendor · ${esc(me.name)}</div><h1 style="margin-bottom:0">Your table</h1>${reliableHTML(me)}</div>
     <div><span class="saved" id="saved" role="status"></span> <button class="btn ghost small" id="out">Sign out</button></div></div>
     <div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${k === tab}">${t}${k === "requests" && openR ? ` (${openR})` : ""}${k === "sells" && openS ? ` (${openS})` : ""}</button>`).join("")}</div><div id="pane" style="padding-bottom:80px"></div>`;
   $("#out").onclick = () => API.signOut().then(signIn);
@@ -108,7 +109,7 @@ const nameOf = id => id === "bulk" ? "Bulk cards (under $1 each)" : (card(id) ? 
 
 /* ---- Requests: what to bring, then mark each one done ---- */
 // Today's market estimate for the cards the vendor is bringing.
-const brought = r => r.lines.reduce((n, l) => n + (lineNow(l) || 0) * haveOf(l), 0);
+const brought = r => r.lines.reduce((n, l) => n + (lineNow(l, r.minPrice) || 0) * haveOf(l), 0);
 // Where the player's confirmation stands.
 const shortOf = r => r.lines.reduce((n, l) => n + (l.dropped ? 0 : l.qty - haveOf(l)), 0);
 const askState = r => r.confirm === "yes" ? `<span class="pill ok">Player confirmed pickup</span>`
@@ -124,7 +125,7 @@ function requests() {
     mine.map(r => { const tot = brought(r), n = r.lines.reduce((s, l) => s + haveOf(l), 0), q = n + shortOf(r);
       return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Pickup ${pickupText(r) || r.event}${r.otherDay ? " · asked for another day" : ""} · today ${money(tot)}</small></h3>
       ${r.contact === "none" ? '<p class="mute">Chose no messages. Not a priority.</p>' : r.contact ? `<p class="mute">Wants to talk on ${contactName(r.contact)}. They'll message you with their code.</p>` : ""}${r.note ? `<p class="pnote"><b>Player's notes:</b> ${esc(r.note)}</p>` : ""}
-      <table><tbody>${r.lines.map((l, i) => { const c = cardOr(l.id); return `<tr><td style="width:92px">${l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">of ${l.qty}</td><td class="num">${lineNow(l) == null ? "—" : money(lineNow(l))}${l.firm ? '<br><span class="mute">firm</span>' : ""}</td></tr>`; }).join("")}</tbody></table>
+      <table><tbody>${r.lines.map((l, i) => { const c = cardOr(l.id); return `<tr><td style="width:92px">${l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">of ${l.qty}</td><td class="num">${lineNow(l, r.minPrice) == null ? "—" : money(lineNow(l, r.minPrice))}${l.firm ? '<br><span class="mute">firm</span>' : ""}</td></tr>`; }).join("")}</tbody></table>
       <label for="vn-${r.code}">Your note (the player sees this)</label><textarea class="vnote" id="vn-${r.code}" rows="2" maxlength="300" placeholder="Like “the foil is lightly played”">${esc(r.vendorNote || "")}</textarea>
       <p class="note">Set how many you have of each card. Then confirm your count: the player sees it on their request page and confirms pickup, removes cards or cancels${notifyText(me) ? ", and you get " + notifyText(me) : ""}.</p>
       <div class="askrow">${askState(r)}${n ? `<button class="btn ${r.confirm ? "ghost " : ""}small" data-ask="1">Confirm ${n} of ${q} card${q === 1 ? "" : "s"}${r.confirm ? " again" : ""}</button>` : ""}<button class="btn ghost small" data-none="1" style="margin-left:auto">None in stock</button></div>
@@ -321,12 +322,15 @@ function drawTry() {
      `<tr><td>${l.c === "bulk" ? "" : thumb(l.c)}</td><td>${l.c === "bulk" ? "500 bulk cards" : esc(label(l.c))}</td><td class="num">${l.mkt == null ? "—" : money(l.mkt)}</td><td class="mute">${esc(l.why)}</td><td class="num"><b>${l.each == null ? "—" : money(l.each * l.qty)}</b></td></tr>`).join("");
 }
 /* ---- Terms and settings ---- */
+const MINHELP = "Cards you sell with a market price under this show this price instead. Your firm prices stay as you set them. Requests already sent keep the minimum they were sent with.";
 function terms() {
   const T = me.terms;
   $("#pane").innerHTML = `<div style="max-width:640px">
     <label class="check" style="font-size:17px"><input type="checkbox" id="buying" ${me.buying ? "checked" : ""}> I'm buying cards right now</label>
     <label class="check" style="font-size:17px"><input type="checkbox" id="scOnly" ${me.showcaseOnly ? "checked" : ""}> Only sell the cards in my showcase</label>
     <p class="note">When this is on, players can't request any other card from you.</p>
+    <label for="minp">Minimum price per card (CAD, optional)</label><input id="minp" type="number" min="0.01" max="10" step="0.01" inputmode="decimal" value="${me.minPrice ?? ""}" placeholder="No minimum" style="max-width:200px">
+    <p class="note" id="minMsg" role="status">${MINHELP}</p>
     <label for="pays">How you pay players</label><input id="pays" value="${esc(T.pays)}" placeholder="Cash, e-transfer, trade credit…">
     <label for="cond">Condition you accept</label><input id="cond" value="${esc(T.condition)}">
     <label for="tt">Your terms</label><textarea id="tt" rows="4">${esc(T.text)}</textarea>
@@ -336,7 +340,8 @@ function terms() {
       <p class="note">Players can choose your Instagram, Facebook, X or TikTok to message you about a request.</p></fieldset>
     <fieldset class="notify"><legend>Tell me about new requests by</legend>${[["discord", "Discord message"], ["email", "Email (coming soon)", true]].map(([k, t, off]) => `<label class="chk"${off ? ' style="opacity:.5;cursor:default"' : ""}><input type="checkbox" name="notify" value="${k}" ${off ? "disabled" : ""} ${!off && [].concat(me.notify || []).includes(k) ? "checked" : ""}> ${t}</label>`).join("")}</fieldset>
     <p class="note" style="margin-top:20px">Your sign-in email and Discord name are set by Kung Fu Tea. Ask <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a> to change them.</p></div>`;
-  $("#pane").oninput = () => { me.buying = $("#buying").checked; me.showcaseOnly = $("#scOnly").checked; T.pays = $("#pays").value; T.condition = $("#cond").value; T.text = $("#tt").value; me.blurb = $("#blurb").value; me.notify = $$("input[name=notify]:checked").map(x => x.value);
+  $("#pane").oninput = () => { me.buying = $("#buying").checked; me.showcaseOnly = $("#scOnly").checked;
+    const mp = $("#minp"); if (mp.checkValidity()) me.minPrice = +mp.value || null; $("#minMsg").textContent = mp.checkValidity() ? MINHELP : "Not saved: enter an amount from $0.01 to $10, or leave it empty."; T.pays = $("#pays").value; T.condition = $("#cond").value; T.text = $("#tt").value; me.blurb = $("#blurb").value; me.notify = $$("input[name=notify]:checked").map(x => x.value);
     const bad = []; me.socials = {}; $$("[data-social]").forEach(i => { const u = socialURL(i.dataset.social, i.value); if (u) me.socials[i.dataset.social] = u; else if (i.value.trim()) bad.push(i.previousElementSibling.textContent); });
     $("#soMsg").textContent = bad.length ? `Not saved, check the link: ${bad.join(", ")}` : "Type a handle like @yourname or paste a link."; persist(); };
   // Show the full link once they leave the box, so they can see where it goes.

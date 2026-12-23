@@ -48,7 +48,9 @@ const imgOf = (c, w = 300) => !c || !c.img ? null : /^tcg-\d+$/.test(c.img) ? `h
 const haveOf = l => l.dropped ? 0 : l.have ?? (l.bring === false ? 0 : l.qty);
 const DISCORD = "https://discord.gg/ZrfxZWkZ9J";
 // A request line's price now: a firm price stays put, a market price follows the market.
-const lineNow = l => l.firm ? l.est : cadOf(card(l.id), l.ver);
+const lineNow = (l, min) => l.firm ? l.est : atLeast(cadOf(card(l.id), l.ver), min);
+// A vendor's minimum lifts a cheaper market price. No market price stays "No price", and firm prices are left alone.
+const atLeast = (p, min) => p == null ? p : Math.max(p, min || 0);
 // A vendor's showcase: the cards they added or imported, each with a firm price or null (market).
 const showcaseOf = (vid, stock) => (stock || []).filter(r => r.added && card(r.id));
 // "Save your code" box: no accounts, so the code is the only way back to a request.
@@ -234,9 +236,9 @@ const DEMO = (() => {
   return {
     async vendors() { return get().vendors.filter(v => v.active !== false); },
     async placeOrder(kind, o) { const d = get(), code = newCode(kind === "request" ? "RB" : "SL"); const v = d.vendors.find(x => x.id === o.vendorId);
-      d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, time: o.otherDay ? o.time : null, contact: o.contact || null, note: o.note || null, status: "open", created: new Date().toISOString(),
+      d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, time: o.otherDay ? o.time : null, contact: o.contact || null, minPrice: kind === "request" ? v.minPrice || null : null, note: o.note || null, status: "open", created: new Date().toISOString(),
         lines: o.lines.map((l, i) => ({ n: i + 1, id: l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, bring: true })) }); put(d); return code; },
-    async getOrder(c) { const o = byCode(get(), c); return o ? { ...o, socials: (get().vendors.find(v => v.id === o.vendorId) || {}).socials, hasEmail: !!o.email, email: undefined } : null; },
+    async getOrder(c) { const o = byCode(get(), c); return o ? { ...o, socials: (get().vendors.find(v => v.id === o.vendorId) || {}).socials, reliable: (get().vendors.find(v => v.id === o.vendorId) || {}).reliable, hasEmail: !!o.email, email: undefined } : null; },
     async cancel(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { o.status = "cancelled"; o.closed = new Date().toISOString(); put(d); } },
     async forgetEmail(c) { const d = get(), o = byCode(d, c); if (o) { o.email = null; put(d); } },
     async sendLink() { return { preview: true }; },
@@ -270,12 +272,12 @@ const SUPA = (() => {
   };
   const must = ({ data, error }) => { if (error) throw error; return data; };
   const num = x => x == null ? undefined : +x;
-  const toVendor = (v, items, rules) => ({ id: v.id, name: v.name, blurb: v.blurb, collectr: v.collectr || "", socials: v.socials || {}, notify: [].concat(v.notify || []), buying: v.buying, showcaseOnly: !!v.showcase_only,
+  const toVendor = (v, items, rules) => ({ id: v.id, name: v.name, blurb: v.blurb, collectr: v.collectr || "", socials: v.socials || {}, notify: [].concat(v.notify || []), buying: v.buying, showcaseOnly: !!v.showcase_only, minPrice: v.min_price == null ? null : +v.min_price, reliable: !!v.reliable,
     terms: { text: v.terms_text, pays: v.terms_pays, condition: v.terms_condition },
     buyList: { defaultPay: { type: v.default_pay_type, value: +v.default_pay_value }, items: items.filter(i => i.vendor_id === v.id).sort((a, b) => a.position - b.position).map(i => ({ cardId: i.card_id, ver: i.ver, pay: i.pay_type ? { type: i.pay_type, value: +i.pay_value } : null })) },
     rules: rules.filter(r => r.vendor_id === v.id).sort((a, b) => a.position - b.position).map(r => ({ id: r.id, name: r.name, on: r.enabled, minQty: r.min_qty, pay: { type: r.pay_type, value: +r.pay_value },
       when: { minPrice: num(r.min_price), maxPrice: num(r.max_price), sets: r.sets, rarities: r.rarities, versions: r.versions } })) });
-  const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, time: o.pickup_time, contact: o.contact, note: o.note, vendorNote: o.vendor_note, status: o.status, closed: o.closed_at, created: o.created_at,
+  const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, time: o.pickup_time, contact: o.contact, minPrice: o.min_price == null ? null : +o.min_price, note: o.note, vendorNote: o.vendor_note, status: o.status, closed: o.closed_at, created: o.created_at,
     confirm: o.confirm, askedAt: o.asked_at, repliedAt: o.replied_at, paid: o.paid == null ? null : +o.paid,
     lines: (o.order_lines || []).sort((a, b) => a.n - b.n).map(l => ({ n: l.n, id: l.card_id == null ? "bulk" : l.card_id, ver: l.ver, qty: l.qty, est: l.est == null ? null : +l.est, why: l.why, bring: l.bring, have: l.have, dropped: l.dropped, firm: l.firm })) });
   let vid = null;
@@ -296,13 +298,13 @@ const SUPA = (() => {
     async me() { const c = await client(); const { data: { session } } = await c.auth.getSession(); if (!session) return null;
       const m = must(await c.from("vendor_members").select("vendor_id").eq("user_id", session.user.id)); if (!m.length) return { notVendor: session.user.email };
       vid = m[0].vendor_id;
-      const [v, items, rules] = await Promise.all([c.from("vendors").select("id,name,blurb,collectr,socials,notify,buying,showcase_only,terms_text,terms_pays,terms_condition,default_pay_type,default_pay_value").eq("id", vid).single(),
+      const [v, items, rules] = await Promise.all([c.from("vendors").select("id,name,blurb,collectr,socials,notify,buying,showcase_only,min_price,reliable,terms_text,terms_pays,terms_condition,default_pay_type,default_pay_value").eq("id", vid).single(),
         c.from("buy_list_items").select("*").eq("vendor_id", vid), c.from("buy_rules").select("*").eq("vendor_id", vid)]).then(r => r.map(must));
       return toVendor(v, items, rules); },
     async signOut() { await (await client()).auth.signOut({ scope: "local" }); },
     async signOutEverywhere() { await (await client()).auth.signOut({ scope: "global" }); },
     async saveVendor(v) { const c = await client();
-      must(await c.from("vendors").update({ blurb: v.blurb || "", collectr: v.collectr || null, socials: v.socials || {}, notify: v.notify, buying: !!v.buying, showcase_only: !!v.showcaseOnly, terms_text: v.terms.text, terms_pays: v.terms.pays, terms_condition: v.terms.condition,
+      must(await c.from("vendors").update({ blurb: v.blurb || "", collectr: v.collectr || null, socials: v.socials || {}, notify: v.notify, buying: !!v.buying, showcase_only: !!v.showcaseOnly, min_price: v.minPrice || null, terms_text: v.terms.text, terms_pays: v.terms.pays, terms_condition: v.terms.condition,
         default_pay_type: v.buyList.defaultPay.type, default_pay_value: v.buyList.defaultPay.value || 0 }).eq("id", v.id));
       must(await c.rpc("save_buy_list", { p_vendor: v.id, p_items: v.buyList.items.map((i, n) => ({ card_id: i.cardId, ver: i.ver, pay_type: i.pay ? i.pay.type : null, pay_value: i.pay ? i.pay.value : null, position: n })) }));
       must(await c.rpc("save_rules", { p_vendor: v.id, p_rules: v.rules.map((r, n) => ({ id: r.id, position: n, name: r.name || "Rule", enabled: r.on !== false, min_price: r.when.minPrice ?? null, max_price: r.when.maxPrice ?? null,
@@ -326,6 +328,8 @@ const API = LIVE ? SUPA : DEMO;
 const MINE = "kftSingles.mine";
 const myCodes = () => { try { return JSON.parse(localStorage.getItem(MINE)) || []; } catch (e) { return []; } };
 const rememberCode = c => { try { localStorage.setItem(MINE, JSON.stringify([c, ...myCodes().filter(x => x !== c)].slice(0, 20))); } catch (e) {} };
+// Reliable vendors first; showcase-only vendors last, so the default vendor takes any card.
+{ const all = API.vendors; API.vendors = async () => (await all()).sort((a, b) => !!a.showcaseOnly - !!b.showcaseOnly || !!b.reliable - !!a.reliable); }
 { const place = API.placeOrder; API.placeOrder = async (k, o) => { const c = await place(k, o); rememberCode(c); return c; }; }
 // Plain-language message for a failed call.
 const oops = e => (console.error(e), e && /^(Too many|This vendor only|No room)/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
@@ -457,6 +461,40 @@ function chrome(active) {
   $$(".rv").forEach((el, i) => { el.style.transitionDelay = [0, 60, 110, 150][i % 4] + "ms"; io.observe(el); });
 }
 
+/* ---------- Reliable badge ----------
+   Kung Fu Tea switches it on per vendor (vendors.reliable, singles/contact.sql); vendors can't. The logo sits in foil on a
+   dark disc with the cards' bubble tea glyph foil behind it. Moving the pointer over the badge (or its vendor card) shifts and tilts it. */
+// Glyph shapes, each in a 20x20 box; every hero card and badge draws its foil from 3 picked at random.
+const GLYPHS = [
+  "<polygon points='10,1 12.12,7.09 18.56,7.22 13.42,11.11 15.29,17.28 10,13.6 4.71,17.28 6.58,11.11 1.44,7.22 7.88,7.09'/>", // star
+  "<path d='M9 1a9 9 0 1 0 10 13 7.5 7.5 0 1 1-10-13z'/>", // moon
+  "<circle cx='10' cy='10' r='4'/><circle cx='10' cy='10' r='7.5' fill='none' stroke='black' stroke-width='3' stroke-dasharray='1.6 3.11'/>", // sun
+  "<path d='M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0z'/>", // sparkle
+  "<polygon points='10,0 17,10 10,20 3,10'/>", // diamond
+  "<polygon points='12,0 3,11 9,11 7,20 17,8 11,8'/>", // bolt
+  "<path d='M10 18C-4 8 4-2 10 5C16-2 24 8 10 18z'/>", // heart
+  "<circle cx='10' cy='10' r='5'/><ellipse cx='10' cy='10' rx='9.5' ry='3' fill='none' stroke='black' stroke-width='1.5' transform='rotate(-20 10 10)'/>", // planet
+  "<circle cx='10' cy='5' r='3.5'/><circle cx='15' cy='10' r='3.5'/><circle cx='10' cy='15' r='3.5'/><circle cx='5' cy='10' r='3.5'/>" // flower
+];
+const BBT = [ // bubble tea glyphs: every card gets at least one
+  "<path d='M4 7h12l-1.5 12.5h-9z' fill='none' stroke='black' stroke-width='1.6'/><path d='M3 6.2h14M11 6.5L13.5 0' stroke='black' stroke-width='1.8'/><circle cx='8' cy='16.6' r='1.3'/><circle cx='11.2' cy='16.9' r='1.3'/><circle cx='9.6' cy='13.9' r='1.3'/><circle cx='12.4' cy='14.2' r='1.1'/>", // cup with straw and pearls
+  "<circle cx='6' cy='7' r='2.8'/><circle cx='13' cy='6' r='2.8'/><circle cx='10' cy='12' r='2.8'/><circle cx='4' cy='14.5' r='2.8'/><circle cx='15' cy='13.5' r='2.8'/>", // tapioca pearls
+  "<path d='M2 18C2 6 10 2 18 2C18 10 14 18 2 18z'/>" // tea leaf
+];
+const mix = a => a.slice().sort(() => Math.random() - 0.5); // shortcut: biased shuffle, fine for decoration
+const glyphFoil = () => { const t = mix(BBT)[0], [a, b, c] = mix([t, ...mix([...GLYPHS, ...BBT].filter(x => x !== t)).slice(0, 2)]);
+  const g = (x, sx, sy, k) => `<g transform='translate(${sx} ${sy}) scale(${k})'>${x}</g>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'>${g(a, 3, 3, 0.9)}${g(b, 34, 22, 0.6)}${g(c, 8, 38, 0.7)}${g(a, 44, 46, 0.35)}<circle cx='54' cy='6' r='1'/><circle cx='30' cy='52' r='.8'/></svg>`)}")`; };
+const RELIABLE = "Reliable: Kung Fu Tea has seen this vendor complete sales at game nights, with few or no complaints. Every sale is still between you and the vendor.";
+const sealHTML = v => v && v.reliable ? `<span class="seal" style="--glyphs:${esc(glyphFoil())}" aria-hidden="true"><i></i></span>` : "";
+const reliableHTML = v => v && v.reliable ? `<span class="reliable" title="${RELIABLE}">${sealHTML(v)}Reliable</span>` : "";
+const sealHost = e => e.target.closest && e.target.closest(".reliable,.seal,.vspec,.vcard");
+document.addEventListener("pointermove", e => { const s = sealHost(e), k = s && (s.matches(".seal") ? s : s.querySelector(".seal")); if (!k) return;
+  const r = s.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, set = (p, v) => k.style.setProperty(p, v);
+  set("--mx", x * 100 + "%"); set("--my", y * 100 + "%"); set("--dx", x - 0.5); set("--dy", y - 0.5);
+  if (!CALM) { set("--rx", (0.5 - y) * 50 + "deg"); set("--ry", (x - 0.5) * 50 + "deg"); } });
+document.addEventListener("pointerout", e => { const s = sealHost(e); if (s && !s.contains(e.relatedTarget)) s.parentNode.querySelectorAll(".seal").forEach(k => ["--mx", "--my", "--dx", "--dy", "--rx", "--ry"].forEach(p => k.style.removeProperty(p))); });
+
 /* ---------- Self-check (runs once per page load, console only) ---------- */
 function selfCheck() {
   { const t = new Date(2026, 11, 22); console.assert(nextEvents(2, t).map(e => e.iso).join() === "2027-01-08,2027-01-15" && !pickupDays(14, t).some(p => NO_PICKUP.includes(p.iso)), "closed dates are off the pickup lists"); }
@@ -466,6 +504,7 @@ function selfCheck() {
     console.assert(imgOf({ img: "tcg-724656" }, 80).endsWith("724656_in_400x400.jpg") && imgOf({ img: "ab12-744x1039" }).includes("rgpub.io"), "imgOf picks the right image server");
     const v = SEED().vendors[0];
     console.assert(cadOf(fake, "N") === 15, "cad");
+    console.assert(atLeast(0.05, 0.25) === 0.25 && atLeast(3, 0.25) === 3 && atLeast(null, 0.25) === null && atLeast(0.05, null) === 0.05 && lineNow({ firm: true, est: 0.1 }, 0.25) === 0.1, "minimum price");
     const o = offers(v, [{ c: fake, ver: "N", qty: 1 }, { c: cheap, ver: "N", qty: 10 }]);
     console.assert(o[0].each === 9.75 && /\$10 and up/.test(o[0].why), "rule pct", o[0]);
     console.assert(o[1].each === null && /needs 500/.test(o[1].why), "bulk min qty", o[1]);
