@@ -8,6 +8,7 @@
 <style>
 .hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;min-height:min(92vh - 64px,880px);padding-block:40px 70px;padding-inline:max(var(--pad),(100% - 1920px)/2)} /* very wide screens: centred, just wide enough for the headline on two lines */
 .cta{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap}
+.beta{max-width:34em;margin:26px 0 0;padding-left:14px;border-left:3px solid var(--g);font-size:15px;color:var(--mute)}.beta b{display:block;font:500 14px/1.6 Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--g3)}html.dk .beta,html.dk .beta b{color:#c9d1ca}
 /* Hero stage: one fan per vendor. Front fan (.on) is fanned out; the others wait behind as faded ghosts (.next/.prev). */
 .stage{position:relative;aspect-ratio:1/.76;margin:30px 0 70px;width:min(100%,max(520px,(92vh - 274px)/.76));justify-self:end} /* height follows the width, so the width is held to what fits the window (274px = header, padding, controls) */
 .fan{position:absolute;inset:0;transition:transform .55s var(--ease),opacity .45s var(--ease),filter .45s var(--ease)}
@@ -84,7 +85,8 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
   <div class="copy"><div class="eye">Riftbound singles · Kung Fu Tea Huntington</div>
   <h1>Ask for the cards.<br>Pick them up at game night.</h1>
   <p class="lead">Search a card or paste your deck. A local vendor brings what they have to the next game night, and you pay them at the table.</p>
-  <div class="cta"><a class="btn" href="#find">Find cards</a><a class="btn ghost" href="sell.html">Sell your cards</a></div></div>
+  <div class="cta"><a class="btn" href="#find">Find cards</a><a class="btn ghost" href="sell.html">Sell your cards</a></div>
+  <p class="beta"><b>We're in beta</b>Go ahead and request cards: your request is real and goes straight to the vendor. We're still refining the site, so please forgive any bugs or glitches. Got an idea to make it better? <a href="https://discord.gg/ZrfxZWkZ9J" target="_blank" rel="noopener">Share it in the KFT Discord</a>.</p></div>
   <div class="stage" id="fan">
     <div class="ctrl" hidden><button class="arr" id="fanPrev" aria-label="Previous vendor">‹</button><div class="dots" aria-hidden="true"><i></i><i class="on"></i><i></i></div><button class="arr" id="fanNext" aria-label="Next vendor">›</button></div>
     <div class="tag" aria-live="polite"><span id="fanHead">Today's market estimate</span><b id="fanTag"></b></div>
