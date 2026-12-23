@@ -123,7 +123,7 @@ begin
   select * into o from orders where code = p_code;
   select name into vname from vendors where id = o.vendor_id;
   select coalesce(sum(qty), 0), coalesce(sum(est * qty), 0), count(*) into cards, total, lines from order_lines where code = p_code;
-  head := case o.kind when 'request' then 'New card request' else 'New sell offer' end || ' for ' || coalesce(vname, o.vendor_id) || ' · ' || o.code;
+  head := case o.kind when 'request' then 'New card request' else 'New sell offer' end || ' for ' || coalesce(vname, o.vendor_id); -- never the code: whoever has it can open, change or cancel the request
   body := format(E'%s · %s card%s · %s %s\nPickup %s%s\n',
     regexp_replace(o.nickname, '[`*_~|<>@#]', '', 'g'), cards, case when cards = 1 then '' else 's' end,
     case o.kind when 'request' then 'estimate' else 'your offer' end, to_char(total, 'FM$999,990.00'),

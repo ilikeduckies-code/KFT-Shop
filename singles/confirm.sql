@@ -43,7 +43,7 @@ create or replace function get_order(p_code text) returns jsonb language sql sta
                 'have', line_have(l), 'set', l.have is not null or not l.bring, 'dropped', l.dropped, 'name', l.name) order by l.n) from order_lines l where l.code = o.code))
   from orders o join vendors v on v.id = o.vendor_id where o.code = upper(trim(p_code)) $$;
 
--- Tell the vendor's Discord about the player's reply.
+-- Tell the vendor's Discord about the player's reply. Never the code: whoever has it can open, change or cancel the request.
 create or replace function ping_vendor(p_vendor text, p_text text) returns void language plpgsql security definer set search_path = public, extensions as $$
 declare v vendors;
 begin
@@ -60,10 +60,11 @@ declare n int; tot numeric; who text := regexp_replace(new.nickname, '[`*_~|<>@#
 begin
   select coalesce(sum(line_have(l)), 0), coalesce(sum(l.est * line_have(l)), 0) into n, tot from order_lines l where l.code = new.code;
   if new.confirm = 'yes' and old.confirm is distinct from 'yes' then
-    perform ping_vendor(new.vendor_id, format(E'**%s confirmed pickup · %s**\n%s card%s · estimate %s · Pickup %s\nhttps://shop.kungfuteacalgary.ca/singles/vendor.html',
-      who, new.code, n, case when n = 1 then '' else 's' end, to_char(tot, 'FM$999,990.00'), to_char(new.event_date, 'Dy Mon FMDD')));
+    perform ping_vendor(new.vendor_id, format(E'**%s confirmed pickup**\n%s card%s · estimate %s · Pickup %s\nhttps://shop.kungfuteacalgary.ca/singles/vendor.html',
+      who, n, case when n = 1 then '' else 's' end, to_char(tot, 'FM$999,990.00'), to_char(new.event_date, 'Dy Mon FMDD')));
   elsif new.status = 'cancelled' and old.status = 'open' then
-    perform ping_vendor(new.vendor_id, format(E'**%s cancelled %s**\nNo need to bring those cards.\nhttps://shop.kungfuteacalgary.ca/singles/vendor.html', who, new.code));
+    perform ping_vendor(new.vendor_id, format(E'**%s cancelled a %s**\n%s card%s · estimate %s · Pickup %s\nNo need to bring those cards.\nhttps://shop.kungfuteacalgary.ca/singles/vendor.html',
+      who, case new.kind when 'sell' then 'sell offer' else 'request' end, n, case when n = 1 then '' else 's' end, to_char(tot, 'FM$999,990.00'), to_char(new.event_date, 'Dy Mon FMDD')));
   end if;
   return null;
 exception when others then raise warning 'notify_reply %: %', new.code, sqlerrm; return null;
