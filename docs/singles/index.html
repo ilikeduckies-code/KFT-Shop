@@ -4,7 +4,7 @@
 <meta name="description" content="Request Riftbound singles from local Calgary vendors and pick them up at game night at Kung Fu Tea Huntington. Live market estimates in Canadian dollars.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=5b1c6b09">
 <style>
 .hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;min-height:calc(92vh - 64px);padding-block:40px 70px}
 .cta{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap}
@@ -163,7 +163,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 </div></section>
 </main>
 <a class="mbar" id="mbar" href="#panel" hidden><span id="mbarN"></span><span>View request →</span></a>
-<script src="config.js"></script><script src="app.js"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=9ce58701"></script>
 <script>
 chrome("index.html"); decode($(".hero h1"));
 const CART = "kftSingles.cart";
@@ -198,7 +198,7 @@ loadCards().then(() => {
     const H = hero.getBoundingClientRect(), copy = hero.querySelector(".copy").getBoundingClientRect(), seed = ++tosses;
     const layer = document.createElement("div"); layer.className = "toss"; hero.appendChild(layer);
     // Easter egg: about 1 toss in 8 stops time mid-throw (smash.js). Add ?smash to the address to get it every time.
-    let egg = null; if (!smashing && (Math.random() < 1 / 8 || new URLSearchParams(location.search).has("smash"))) import("./smash.js").then(m => egg = m.smash, () => {});
+    let egg = null; if (!smashing && (Math.random() < 1 / 8 || new URLSearchParams(location.search).has("smash"))) import("./smash.js?v=67f0b667").then(m => egg = m.smash, () => {});
     const BANDS = [.02, .3, .58]; // fractions of the headline width where cards land
     // Stack right to left: the right card slides onto the middle one, those two slide onto the left one,
     // then the pile is dragged a bit further left before the throw.
