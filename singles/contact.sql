@@ -130,10 +130,8 @@ begin
     to_char(o.event_date, 'Dy Mon FMDD'), case when o.other_day then ' at ' || to_char(o.pickup_time::time, 'FMHH12:MI') || ' p.m. (asked for another day)' else '' end)
     || case when o.contact = 'none' then E'No messages wanted: not a priority\n'
          when o.contact is not null then format(E'Wants to talk on %s and has the code to send you\n', case o.contact when 'x' then 'X' when 'tiktok' then 'TikTok' else initcap(o.contact) end) else '' end
-    -- plain text only: no Discord formatting, pings or clickable links
-    || coalesce('Note: ' || nullif(trim(regexp_replace(replace(o.note, '://', ' '), '[
-`*_~|<>@#]+', ' ', 'g')), '') || E'
-', '');
+    -- the note itself stays on the vendor page: other people can see the Discord channel
+    || case when nullif(trim(o.note), '') is not null then E'Left a note: read it on your vendor page\n' else '' end;
   for r in select * from order_lines where code = p_code order by n loop
     line := E'\n• ' || r.qty || 'x ' || coalesce(nullif(r.name, ''), case when r.card_id is null then 'Bulk cards' else 'Card #' || r.card_id end)
       || case r.ver when 'F' then ' (Foil)' else '' end || coalesce(' · ' || to_char(r.est * r.qty, 'FM$999,990.00'), '')
