@@ -6,10 +6,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css?v=5b1c6b09">
 <style>
-.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;min-height:calc(92vh - 64px);padding-block:40px 70px}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;min-height:min(92vh - 64px,880px);padding-block:40px 70px;padding-inline:max(var(--pad),(100% - 1920px)/2)} /* very wide screens: centred, just wide enough for the headline on two lines */
 .cta{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap}
 /* Hero stage: one fan per vendor. Front fan (.on) is fanned out; the others wait behind as faded ghosts (.next/.prev). */
-.stage{position:relative;aspect-ratio:1/.76;margin:30px 0 70px} /* height follows the card size, which follows the column width */
+.stage{position:relative;aspect-ratio:1/.76;margin:30px 0 70px;width:min(100%,max(520px,(92vh - 274px)/.76));justify-self:end} /* height follows the width, so the width is held to what fits the window (274px = header, padding, controls) */
 .fan{position:absolute;inset:0;transition:transform .55s var(--ease),opacity .45s var(--ease),filter .45s var(--ease)}
 .fan .card{--rx:0deg;--ry:0deg;--mx:50%;--my:50%;--tilt:perspective(800px) rotateX(var(--rx)) rotateY(var(--ry));position:absolute;width:44%;left:28%;top:7%;aspect-ratio:744/1039;border-radius:4.5%;overflow:hidden;box-shadow:0 18px 40px rgba(22,40,27,.28);transform-origin:50% 110%;transition:transform .8s var(--ease)}
 .fan .card img{display:block;width:100%;height:100%;object-fit:cover}
@@ -77,7 +77,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 .faq p{margin-top:8px;max-width:60ch}
 .mbar{display:none}
 @media (max-width:900px){#find{scroll-margin-top:120px}.tools{grid-template-columns:1fr}.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;justify-content:space-between;align-items:center;background:var(--g3);color:#fff;padding:14px 20px;font:500 15px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}.mbar[hidden]{display:none}footer{padding-bottom:110px}
-.hero{grid-template-columns:1fr;min-height:0}.stage{max-width:520px;width:100%;margin-inline:auto}.steps,.facts{grid-template-columns:1fr 1fr}}
+.hero{grid-template-columns:1fr;min-height:0}.stage{max-width:520px;width:100%;margin-inline:auto;justify-self:auto}.steps,.facts{grid-template-columns:1fr 1fr}}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main>
 <div class="wrap hero">
