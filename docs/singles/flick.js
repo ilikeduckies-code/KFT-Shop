@@ -18,8 +18,8 @@ export function lands(x, y, vx, vy, r, floor, pad = 30) {
   return false;
 }
 
-// box(): the element to throw at. hold(on, over): a card was picked up / is over the box / was let go. add(id, ver): put it in the request. floor(): where dropped cards land.
-export function flick(grid, { box, hold, add, floor, calm }) {
+// box(): the element to throw at. hold(on, over): a card was picked up / is over the box / was let go. add(id, ver): put it in the request. floor(): where dropped cards land. spot(): where good throws end up.
+export function flick(grid, { box, hold, add, floor, spot, calm }) {
   let d = null;
   const visible = () => { const r = box().getBoundingClientRect(), y = v => clamp(v, 0, innerHeight); return { left: r.left, right: r.right, top: y(r.top), bottom: y(r.bottom) }; };
   const inside = r => d.px >= r.left && d.px <= r.right && d.py >= r.top && d.py <= r.bottom;
@@ -61,14 +61,14 @@ export function flick(grid, { box, hold, add, floor, calm }) {
     if (calm) return end();
     g.style.transformOrigin = "50% 50%"; draw();
     setTimeout(end, hit ? 2500 : 6000); // always finishes, even if the browser pauses the animation
-    if (hit) { face.classList.remove("lifted"); intoBox(c, r, [clamp(px, r.left + 40, r.right - 40), clamp(py, r.top + 30, Math.min(r.bottom - 25, r.top + 220))], draw, end); }
+    if (hit) { face.classList.remove("lifted"); intoBox(c, r, spot(), draw, end); }
     else { face._back = end; const back = () => goHome(c, face, home, draw, end); cancelled ? back() : drop(c, () => wiggle(c, draw, back), draw); }
   }
   // A spring pulling c.p to `to`, starting at the speed it already has.
   const spring = (c, to, k, dt) => { const damp = 1.64 * Math.sqrt(k); for (const i of [0, 1]) { c.v[i] += (k * (to[i] - c.p[i]) - damp * c.v[i]) * dt; c.p[i] += c.v[i] * dt; } };
   const gap = (c, to) => Math.hypot(to[0] - c.p[0], to[1] - c.p[1]);
 
-  // Good throw: glides to the box, then shrinks into the list (`to` is near the top of the box, where the list is).
+  // Good throw: glides to the box, then shrinks into the list (`to` is the first line, where new cards appear).
   function intoBox(c, r, to, draw, end) {
     let from = 0, turn = 0;
     run(dt => {

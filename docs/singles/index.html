@@ -65,6 +65,22 @@ html.smashing :is(.ticker,.hero>.copy,.stage .tag,.stage .ctrl,.credit,section>.
 .flick .tagv{position:absolute;left:50%;bottom:8px;translate:-50% 0;background:var(--night);color:#fff;padding:5px 10px;font:12px Lato,sans-serif;white-space:nowrap}.flick .tagv b{margin-left:6px;font:500 15px Oswald,sans-serif}
 .panel.catch,.mbar.catch{outline:3px dashed var(--g);outline-offset:4px}.panel.over{background:var(--cream);outline-style:solid}
 .mbar.catch{outline-color:#fff;outline-offset:-8px;padding-block:30px;justify-content:center}.mbar.catch span+span{display:none}.mbar.over{background:var(--g)}html.dk .mbar.catch{outline-color:#122016}
+/* A card just added slams into the top of the list and sets off an ultimate behind the text (splash.js). On phones it hits the bottom bar. */
+.line{position:relative}.line.new,.mbar{isolation:isolate}.line.new{background:linear-gradient(90deg,rgba(255,46,147,.2),rgba(25,214,255,.1) 55%,transparent)}
+.line.new small{color:inherit}.line.hit{background:none}.line.hit>img,.line.hit>.ph{animation:slam .19s cubic-bezier(.5,0,.9,.6) backwards}
+@keyframes slam{0%{opacity:0;transform:translate(-34px,-46px) scale(2.3) rotate(-24deg)}40%{opacity:1}100%{opacity:1;transform:none}}
+.boom{position:absolute;left:20px;top:50%;width:0;height:0;pointer-events:none}.boom.low{z-index:-1}.boom.high{z-index:1}.mbar .boom{left:70px}
+.boom>*,.beam>*{position:absolute}.boom svg{left:-130px;top:-110px;width:380px;height:230px}
+.boom path{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;opacity:0}.boom svg{opacity:.75}
+.boom .flash,.boom .ring{left:-75px;top:-75px;width:150px;height:150px;border-radius:50%}
+.boom .flash{background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,232,92,.75) 28%,rgba(255,46,147,.4) 58%,rgba(122,43,255,0))}
+.boom .ring{background:radial-gradient(closest-side,transparent 58%,rgba(255,46,147,.5) 74%,rgba(25,214,255,.6) 86%,transparent)}
+.boom .bit{left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.9),rgba(var(--ink),.85) 45%,rgba(var(--ink),.25))}
+.boom .fire{background:radial-gradient(closest-side,rgba(255,255,240,.95),rgba(255,214,90,.8) 30%,rgba(255,104,8,.45) 60%,rgba(214,52,6,0))}
+/* Lux's beam: from the card to the end of its line */
+.beam{left:0;top:0}.dk .line .beam{opacity:.6}.mbar .beam{opacity:.4}.beam>*{left:0;width:100%;transform-origin:0 50%;-webkit-mask-image:linear-gradient(90deg,#000 70%,transparent);mask-image:linear-gradient(90deg,#000 70%,transparent)}
+.beam .aim{top:-3px;height:6px;background:linear-gradient(transparent,rgba(255,150,60,.5) 25%,rgba(255,48,36,.9) 45%,rgba(255,48,36,.9) 55%,rgba(255,150,60,.5) 75%,transparent)}
+.beam .ray{top:-34px;height:68px;background:linear-gradient(rgba(150,90,255,0),rgba(150,90,255,.28) 12%,rgba(60,190,255,.45) 24%,rgba(130,240,210,.5) 33%,rgba(255,255,255,.92) 43%,rgba(255,255,250,.95) 56%,rgba(255,226,110,.75) 65%,rgba(255,130,70,.48) 76%,rgba(255,70,140,.25) 88%,rgba(255,70,140,0))}
 /* Load-bearing checkbox (bearing.js): the fallen cards are drawn over the footer and the window above it; the label stays on top so it can be ticked again. */
 footer{position:relative;z-index:5}.fall{position:absolute;left:0;bottom:0;width:100%;z-index:1;pointer-events:none}
 html.fallen :is(.fan .card,.toss,.grid .face img){visibility:hidden}
@@ -378,12 +394,21 @@ $("#grid").onclick = e => {
   pour(b); add(+b.closest(".card").dataset.id, b.dataset.v);
 };
 function add(id, ver) {
-  const l = req.find(r => r.id === id && r.ver === ver);
-  l ? l.qty++ : req.push({ id, ver, qty: 1 }); keepCart(); draw();
+  // The latest card always goes to the top of the list, so it's in sight however long the list is.
+  const was = req.findIndex(r => r.id === id && r.ver === ver), l = was < 0 ? { id, ver, qty: 0 } : req.splice(was, 1)[0];
+  l.qty++; req.unshift(l); keepCart(); draw(); arrive(was < 0 ? req.length : was);
+}
+let splash = null; import("./splash.js?v=759d76a7").then(m => splash = m.splash).catch(e => console.error(e)); // without it the new line is just tinted
+// Plays on the line just added; `from` is where it was in the list, so only the lines it passed slide down.
+function arrive(from) {
+  const [top, ...rest] = $$("#lines .line"), bar = $("#mbar"); top.classList.add("new");
+  if (CALM || !splash) return;
+  rest.slice(0, from).forEach(l => l.animate({ transform: [`translateY(${-top.offsetHeight}px)`, "none"] }, { duration: 260, easing: "cubic-bezier(.23,1,.32,1)" }));
+  if (PHONE.matches) splash(bar); else { top.classList.add("hit"); splash(top); }
 }
 // On a phone the request box is far down the page, so cards are thrown at the bar along the bottom instead.
 const PHONE = matchMedia("(max-width:900px)"), target = () => PHONE.matches ? $("#mbar") : $("#panel");
-import("./flick.js?v=4b011628").then(m => m.flick($("#grid"), { box: target, add, calm: CALM, floor: () => PHONE.matches && !$("#mbar").hidden ? $("#mbar").getBoundingClientRect().top : innerHeight, hold(on, over) {
+import("./flick.js?v=6476df19").then(m => m.flick($("#grid"), { box: target, add, calm: CALM, spot: () => { if (PHONE.matches) return [70, innerHeight - 25]; const r = $("#lines").getBoundingClientRect(); return [r.left + 20, r.top + 36]; }, floor: () => PHONE.matches && !$("#mbar").hidden ? $("#mbar").getBoundingClientRect().top : innerHeight, hold(on, over) {
   document.documentElement.classList.toggle("holding", on);
   [$("#mbar"), $("#panel")].forEach(b => { b.classList.toggle("catch", on && b === target()); b.classList.toggle("over", !!over && b === target()); });
   if (on && PHONE.matches) { $("#mbar").hidden = false; $("#mbarN").textContent = "Flick it here to add"; } else if (!on) draw();
@@ -431,7 +456,7 @@ $("#addDeck").onclick = () => {
   try { res = parseDeck($("#deck").value, { skipRunes: $("#skipRunes").checked, side: $("#withSide").checked }); }
   catch (e) { msg.textContent = "We couldn't read that deck code. Paste the text list from your deck builder instead."; return; }
   if (!res.lines.length) { msg.textContent = "No cards found. Check the list and try again."; return; }
-  res.lines.forEach(({ c, qty }) => { const ver = versionsOf(c).find(v => cadOf(c, v) != null) || "N", l = req.find(r => r.id === c.id && r.ver === ver); l ? l.qty += qty : req.push({ id: c.id, ver, qty }); });
+  const fresh = []; res.lines.forEach(({ c, qty }) => { const ver = versionsOf(c).find(v => cadOf(c, v) != null) || "N", l = [...req, ...fresh].find(r => r.id === c.id && r.ver === ver); l ? l.qty += qty : fresh.push({ id: c.id, ver, qty }); }); req = [...fresh, ...req]; // newest on top here too
   keepCart(); draw();
   msg.textContent = `Added ${res.lines.reduce((n, l) => n + l.qty, 0)} cards` + (res.skipped ? `, skipped ${res.skipped} rune card${res.skipped > 1 ? "s" : ""}` : "") + (res.unknown.length ? `. Couldn't match: ${res.unknown.slice(0, 4).join(", ")}${res.unknown.length > 4 ? "…" : ""}` : ".");
 };
