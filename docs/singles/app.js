@@ -426,7 +426,8 @@ function decode(el) {
   el.innerHTML = [...el.childNodes].map(n => n.nodeName === "BR" ? "<br>" : n.textContent.split(/(\s+)/).map(w => /^\s+$/.test(w) ? " " : w ? word(w) : "").join("")).join("");
   const cs = $$(".c", el), POOL = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789#%&";
   document.fonts.ready.then(() => {
-    cs.forEach(c => c.style.width = c.getBoundingClientRect().width + "px");
+    const size = parseFloat(getComputedStyle(el).fontSize); // widths in em, so they follow the headline when the window is resized
+    cs.forEach(c => c.style.width = c.getBoundingClientRect().width / size + "em");
     const t0 = performance.now(), STEP = 26, HOLD = 260;
     const tick = now => { const t = now - t0; let busy = false;
       cs.forEach((c, i) => { const at = HOLD + i * STEP;
