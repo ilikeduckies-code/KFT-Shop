@@ -1,5 +1,6 @@
 // Pick up a card from the list and drag or flick it into the request box. Mouse: grab and throw. Touch: hold briefly, then flick (so normal scrolling still works).
 // Cards have weight: they swing from the finger, and a slow or badly aimed flick falls to the bottom of the window, rocks, wiggles and hops back. A real throw that bounces into the box still counts.
+// A card that missed can be grabbed again, in the air, on the ground or on its way back.
 // Swinging the card in circles winds it up: it whirls on the finger and leaves up to 2.5 times as fast. The wind-up fades within a second or so of stopping.
 // Starting on a price button throws that version; starting on the picture throws the first version that has a price.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -36,12 +37,17 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
   const run = (tick, draw) => { let last = performance.now(); requestAnimationFrame(function step(now) { for (let t = clamp((now - last) / 1000, 0, .1); t > 0; t -= 1 / 240) tick(1 / 240); last = now; if (!draw()) requestAnimationFrame(step); }); };
 
   function lift() {
-    clearTimeout(d.timer); d.up = true;
+    clearTimeout(d.timer);
     const r = d.face.getBoundingClientRect(), g = d.ghost = document.createElement("div");
     g.className = "card flick"; g.append(d.face.cloneNode(true)); g.insertAdjacentHTML("beforeend", `<span class="tagv">${d.btn.querySelector(".mv").innerHTML}</span>`);
     g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`; g.style.transformOrigin = `${d.x0 - r.left}px ${d.y0 - r.top}px`; // turns around the finger
-    document.body.append(g); d.face.classList.add("lifted"); d.rot = d.spin = d.wind = 0; d.bend = [d.px, d.py];
+    document.body.append(g); d.face.classList.add("lifted"); d.rot = 0; g.addEventListener("dragstart", e => e.preventDefault());
     d.off = [r.left + r.width / 2 - d.x0, r.top + r.height / 2 - d.y0]; d.size = [r.width, r.height];
+    carry();
+  }
+  // The card is in the hand: follows it and swings.
+  function carry() {
+    d.up = true; d.spin = d.wind = 0; d.bend = [d.px, d.py];
     try { grid.setPointerCapture(d.pid); } catch {} // already let go
     hold(true, false); move();
     const me = d; // the card swings on the finger and settles, like something with weight
@@ -51,6 +57,13 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
       const p = power(d.wind), full = Math.round(d.rot / (2 * Math.PI)) * 2 * Math.PI; // wound up it whirls with the finger, otherwise it hangs
       d.spin += (150 * Math.max(0, 1 - 3 * p) * (clamp(speed()[0] * .0004, -.45, .45) + full - d.rot) + 8 * p * d.wind - 8 * d.spin) * dt; d.rot += d.spin * dt;
     }, () => { if (d !== me) return true; hang(); });
+  }
+  // Grab a card that missed, `c`, where it is now, at whatever angle it lies.
+  function regrab(e, g, c, card) {
+    const x = e.clientX, y = e.clientY, [w, h] = c.size, cos = Math.cos(c.rot), sin = Math.sin(c.rot), dx = c.p[0] - x, dy = c.p[1] - y, off = [dx * cos + dy * sin, dy * cos - dx * sin]; // finger to middle, on the upright card
+    d = { ...card, pid: e.pointerId, touch: e.pointerType === "touch", ghost: g, rot: c.rot, off, size: c.size, x0: x, y0: y, px: x, py: y, path: [[x, y, performance.now()]] };
+    g.style.left = x + off[0] - w / 2 + "px"; g.style.top = y + off[1] - h / 2 + "px"; g.style.transformOrigin = `${w / 2 - off[0]}px ${h / 2 - off[1]}px`;
+    carry();
   }
   function speed(ms = 80) { // over the last 80 ms, so a card held still before letting go isn't a flick
     const now = performance.now(), s = d.path.filter(p => now - p[2] < ms), a = s[0], b = s[s.length - 1];
@@ -73,12 +86,18 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
     let done = false;
     const end = () => { if (done) return; done = true; face._back = null; face.classList.remove("lifted"); if (hit) { add(id, ver); g.animate({ opacity: [1, 0] }, { duration: 120 }).onfinish = () => g.remove(); } else g.remove(); };
     const c = { p, v, rot, spin: spin + v[0] * .0012, s, size: wh }; // position, speed, angle, turning speed, scale
-    const draw = () => { place(g, c.p[0] - home[0], c.p[1] - home[1], c.rot, c.s); return done; };
+    const draw = () => { if (!done) place(g, c.p[0] - home[0], c.p[1] - home[1], c.rot, c.s); return done; };
     if (calm) return end();
     g.style.transformOrigin = "50% 50%"; draw();
     setTimeout(end, hit ? 2500 : 6000); // always finishes, even if the browser pauses the animation
     if (hit) { face.classList.remove("lifted"); intoBox(c, r, spot(), draw, end); }
-    else { face._back = end; const back = () => goHome(c, face, home, draw, end); cancelled ? back() : drop(c, () => wiggle(c, draw, back), draw, () => { hit = true; face._back = null; face.classList.remove("lifted"); intoBox(c, null, spot(), draw, end); }); }
+    else {
+      face._back = end; g.classList.add("loose");
+      const taken = () => { face._back = g.onpointerdown = null; g.classList.remove("loose"); };
+      g.onpointerdown = e => { if (d || e.button || document.documentElement.classList.contains("fallen")) return; done = true; taken(); regrab(e, g, c, { face, id, ver }); };
+      const back = () => goHome(c, face, home, draw, end);
+      cancelled ? back() : drop(c, () => wiggle(c, draw, back), draw, () => { if (done) return; hit = true; taken(); face.classList.remove("lifted"); intoBox(c, null, spot(), draw, end); });
+    }
   }
   // A spring pulling c.p to `to`, starting at the speed it already has.
   const spring = (c, to, k, dt) => { const damp = 1.64 * Math.sqrt(k); for (const i of [0, 1]) { c.v[i] += (k * (to[i] - c.p[i]) - damp * c.v[i]) * dt; c.p[i] += c.v[i] * dt; } };
@@ -155,6 +174,6 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
   };
   addEventListener("pointerup", stop); addEventListener("pointercancel", stop);
   grid.addEventListener("touchmove", e => { if (d && d.up) e.preventDefault(); }, { passive: false }); // the page stays still while a card is held
-  grid.addEventListener("contextmenu", e => { if (d && d.touch) e.preventDefault(); });
+  addEventListener("contextmenu", e => { if (d && d.touch) e.preventDefault(); });
   grid.addEventListener("dragstart", e => e.preventDefault());
 }

@@ -61,7 +61,7 @@ html.smashing :is(.ticker,.hero>.copy,.stage .tag,.stage .ctrl,.credit,section>.
 /* Flick a card into the request (flick.js) */
 .grid :is(.face,.vers button){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}@media (hover:hover) and (pointer:fine){.grid .face:has(~.vers button:not(:disabled)){cursor:grab}}
 .grid .face.lifted{opacity:.25}html.holding,html.holding *{cursor:grabbing!important}
-.card.flick{position:fixed;z-index:60;pointer-events:none;will-change:transform}.card.flick .face{box-shadow:0 18px 40px rgba(22,40,27,.35)}
+.card.flick{position:fixed;z-index:60;pointer-events:none;will-change:transform}.card.flick.loose{pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.card.flick .face{box-shadow:0 18px 40px rgba(22,40,27,.35)}
 .flick .tagv{position:absolute;left:50%;bottom:8px;translate:-50% 0;background:var(--night);color:#fff;padding:5px 10px;font:12px Lato,sans-serif;white-space:nowrap}.flick .tagv b{margin-left:6px;font:500 15px Oswald,sans-serif}
 .panel.catch,.mbar.catch{outline:3px dashed var(--g);outline-offset:4px}.panel.over{background:var(--cream);outline-style:solid}
 .mbar.catch{outline-color:#fff;outline-offset:-8px;padding-block:30px;justify-content:center}.mbar.catch span+span{display:none}.mbar.over{background:var(--g)}html.dk .mbar.catch{outline-color:#122016}
@@ -411,7 +411,7 @@ function arrive(from) {
 }
 // On a phone the request box is far down the page, so cards are thrown at the bar along the bottom instead.
 const PHONE = matchMedia("(max-width:900px)"), target = () => PHONE.matches ? $("#mbar") : $("#panel");
-import("./flick.js?v=fe55bd6d").then(m => m.flick($("#grid"), { box: target, add, calm: CALM, spot: () => { if (PHONE.matches) return [70, innerHeight - 25]; const r = $("#lines").getBoundingClientRect(); return [r.left + 20, r.top + 36]; }, floor: () => PHONE.matches && !$("#mbar").hidden ? $("#mbar").getBoundingClientRect().top : innerHeight, hold(on, over) {
+import("./flick.js?v=bad5a4f6").then(m => m.flick($("#grid"), { box: target, add, calm: CALM, spot: () => { if (PHONE.matches) return [70, innerHeight - 25]; const r = $("#lines").getBoundingClientRect(); return [r.left + 20, r.top + 36]; }, floor: () => PHONE.matches && !$("#mbar").hidden ? $("#mbar").getBoundingClientRect().top : innerHeight, hold(on, over) {
   document.documentElement.classList.toggle("holding", on);
   [$("#mbar"), $("#panel")].forEach(b => { b.classList.toggle("catch", on && b === target()); b.classList.toggle("over", !!over && b === target()); });
   if (on && PHONE.matches) { $("#mbar").hidden = false; $("#mbarN").textContent = "Flick it here to add"; } else if (!on) draw();
