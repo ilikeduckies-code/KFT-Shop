@@ -423,7 +423,7 @@ function decode(el) {
   if (CALM || !el) return;
   el.setAttribute("aria-label", [...el.childNodes].map(n => n.nodeName === "BR" ? " " : n.textContent).join("").replace(/\s+/g, " ").trim()); el.classList.add("dec");
   const word = w => `<span class="w" aria-hidden="true">${[...w].map(ch => `<span class="c" data-c="${esc(ch)}">${esc(ch)}</span>`).join("")}</span>`;
-  el.innerHTML = [...el.childNodes].map(n => n.nodeName === "BR" ? "<br>" : n.textContent.split(/(\s+)/).map(w => /^\s+$/.test(w) ? " " : w ? word(w) : "").join("")).join("");
+  el.innerHTML = [...el.childNodes].map(n => n.nodeType === 1 ? n.outerHTML : n.textContent.split(/(\s+)/).map(w => /^\s+$/.test(w) ? " " : w ? word(w) : "").join("")).join("");
   const cs = $$(".c", el), POOL = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789#%&";
   document.fonts.ready.then(() => {
     const size = parseFloat(getComputedStyle(el).fontSize); // widths in em, so they follow the headline when the window is resized

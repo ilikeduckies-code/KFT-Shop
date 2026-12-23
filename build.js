@@ -212,7 +212,7 @@ ${pub ? `<p class="small">Not affiliated with or endorsed by ${esc(pub)}.</p>` :
 function grid(items, photos) {
   return `<ul class="grid">${items.map(it => `<li><a href="/${it.slug}/">${photos[it.slug] ? `<img src="/${photos[it.slug]}" alt="" loading="lazy">` : ""}<b>${esc(it.name)}</b>${money(it.sale || it.price)}<span class="st ${stockOf(it).cls}"><span class="dot"> · </span>${esc(stockOf(it).label)}</span></a></li>`).join("\n")}</ul>`;
 }
-function gameLinks(games) { return `<p class="games">${games.map(g => `<a href="/${GAME_PAGES[g].slug}/">${esc(GAME_PAGES[g].title.replace(/ in Calgary$/, ""))}</a>`).join("")}</p>`; }
+function gameLinks(games) { return `<p class="games">${games.map(g => `<a href="/${GAME_PAGES[g].slug}/">${esc(GAME_PAGES[g].title.replace(/ in Calgary$/, ""))}</a>`).join("")}<a href="/singles/">Riftbound singles</a></p>`; }
 
 function indexPage(items, photos, games) {
   const body = `<div class="in"><p class="eyebrow">KFT Hobbies · NE Calgary</p><h1>Trading cards and games in stock</h1>
@@ -223,7 +223,8 @@ function indexPage(items, photos, games) {
 function gamePage(game, items, photos, games) {
   const gp = GAME_PAGES[game], url = `${BASE}/${gp.slug}/`, inStock = items.filter(it => stockOf(it).avail !== "OutOfStock").length;
   const body = `<div class="in"><p class="eyebrow"><a href="/">All cards and games</a> · KFT Hobbies Calgary</p><h1>${esc(gp.title)}</h1>
-<p>${esc(gp.intro)} ${inStock} in stock now at Kung Fu Tea Huntington, 564 64 Ave NE, Calgary. Stock is live from our shelf and prices are shown before GST.</p>
+<p>${esc(gp.intro)} ${inStock} in stock now at Kung Fu Tea Huntington, 564 64 Ave NE, Calgary. Stock is live from our shelf and prices are shown before GST.</p>${game === "Riftbound" ? `
+<p>After single cards? <a href="/singles/">Request Riftbound singles in Calgary</a> and pick them up from a local vendor at game night.</p>` : ""}
 ${grid(items, photos)}${gameLinks(games.filter(g => g !== game))}${PUBLISHER[game] ? `<p class="small">Not affiliated with or endorsed by ${esc(PUBLISHER[game])}.</p>` : ""}</div>`;
   const ld = [SHOP_LD, { "@context": "https://schema.org", "@type": "CollectionPage", name: gp.title, url, about: game,
     mainEntity: { "@type": "ItemList", itemListElement: items.map((it, i) => ({ "@type": "ListItem", position: i + 1, url: `${BASE}/${it.slug}/`, name: it.name })) } }];
@@ -248,7 +249,7 @@ async function main() {
   for (const it of items) { fs.mkdirSync(path.join(OUT, it.slug), { recursive: true }); fs.writeFileSync(path.join(OUT, it.slug, "index.html"), productPage(it, photos[it.slug])); }
   fs.writeFileSync(path.join(OUT, "index.html"), indexPage(items, photos, games));
   for (const g of games) { const d = path.join(OUT, GAME_PAGES[g].slug); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, "index.html"), gamePage(g, items.filter(it => inGame(it, g)), photos, games)); }
-  fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${BASE}/</loc></url>\n` + games.map(g => `<url><loc>${BASE}/${GAME_PAGES[g].slug}/</loc></url>\n`).join("") +
+  fs.writeFileSync(path.join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n<url><loc>${BASE}/</loc></url>\n` + ["", "sell.html", "pricing.html"].map(p => `<url><loc>${BASE}/singles/${p}</loc></url>\n`).join("") + games.map(g => `<url><loc>${BASE}/${GAME_PAGES[g].slug}/</loc></url>\n`).join("") +
     items.map(it => `<url><loc>${BASE}/${it.slug}/</loc></url>`).join("\n") + "\n</urlset>\n");
   fs.writeFileSync(path.join(OUT, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${BASE}/sitemap.xml\n`);
   fs.writeFileSync(path.join(OUT, "CNAME"), "shop.kungfuteacalgary.ca\n");

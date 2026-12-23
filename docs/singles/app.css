@@ -5,7 +5,7 @@ body{font:16px/1.6 Lato,system-ui,sans-serif;color:var(--night);background:var(-
 h1,h2,h3,.btn,.eye,.nav a,.tab{font-family:Oswald,"Arial Narrow",sans-serif;text-transform:uppercase}
 a{color:var(--g)}
 .wrap{margin:0 auto;padding:0 var(--pad)} /* full width: more room for the card grid */
-.eye{font-size:14px;font-weight:500;letter-spacing:.14em;color:var(--g)}
+.eye{font-size:14px;font-weight:500;letter-spacing:.14em;color:var(--g)}h1:has(.eye){margin-top:0}h1 .eye{display:block;line-height:1.6;margin-bottom:12px}
 .dark .eye{color:#9cc3a0}
 h1{font-size:clamp(40px,5.6vw,72px);line-height:.98;letter-spacing:-.005em;color:var(--g3);margin:12px 0 18px}
 h2{font-size:clamp(30px,3.6vw,42px);line-height:1.02;color:var(--g3);margin:8px 0 24px}
