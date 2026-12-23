@@ -394,6 +394,7 @@ function drawContact(v) {
 function draw() {
   if (!DATA) return;
   drawContact(vendorNow());
+  if (req.length && $("#again")) { $("#again").remove(); $("#send").hidden = false; } // adding a card also starts a new request; the last code stays on screen
   let tot = 0; const v = vendorNow(), off = notSold();
   $("#vendorNote").hidden = !v; $("#vendorNote").classList.toggle("warn", !!off.length);
   const count = rs => rs.reduce((n, r) => n + r.qty, 0), all = count(req), bad = count(off);
@@ -437,7 +438,9 @@ $("#send").onsubmit = async e => {
     lines: req.map(r => ({ ...r, est: priceOf(card(r.id), r.ver), name: label(card(r.id)) })) }); }
   catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
   btn.disabled = false; $("#note").value = ""; req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added"));
-  $("#send").insertAdjacentHTML("beforebegin", `<div class="ok"><div class="eye">Request sent</div><div class="code">${code}</div>${contactHTML(code, "request", v, contact)}${keepCodeHTML(code, "request")}</div>`);
-  $("#sendMsg").textContent = "";
+  if ($("#sent")) $("#sent").remove();
+  $("#send").insertAdjacentHTML("beforebegin", `<div class="ok" id="sent"><div class="eye">Request sent</div><div class="code">${code}</div>${contactHTML(code, "request", v, contact)}${keepCodeHTML(code, "request")}<button type="button" class="btn" id="again" style="width:100%;margin-top:14px">Make a new request</button></div>`);
+  $("#sendMsg").textContent = ""; $("#send").hidden = true;
+  $("#again").onclick = () => { $("#sent").remove(); $("#send").hidden = false; $("#find").scrollIntoView({ behavior: CALM ? "auto" : "smooth" }); };
 };
 </script></body></html>

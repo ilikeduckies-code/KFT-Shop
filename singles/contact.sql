@@ -8,10 +8,18 @@ alter table orders add column if not exists vendor_note text check (length(vendo
 grant select (contact, note, vendor_note) on orders to authenticated;  -- vendors read only listed columns
 grant update (vendor_note) on orders to authenticated;                 -- vendor RLS policy "vendor closes orders" already limits rows
 
--- Player (by code): add or change their note while the request is open.
-create or replace function set_note(p_code text, p_note text) returns void language sql security definer set search_path = public as
-  $$ update orders set note = nullif(left(trim(p_note), 300), '') where code = upper(trim(p_code)) and status = 'open' and kind = 'request' $$;
-revoke execute on function set_note(text, text) from public; grant execute on function set_note(text, text) to anon, authenticated;
+-- Player (by code): add another note while the request is open. Notes are dated and added below the last one, never replaced, so the vendor sees them all.
+alter table orders drop constraint if exists orders_note_check; alter table orders add constraint orders_note_check check (length(note) <= 1500);
+drop function if exists set_note(text, text);
+create or replace function add_note(p_code text, p_note text) returns void language plpgsql security definer set search_path = public as $$
+declare t text := left(trim(p_note), 300);
+begin
+  if coalesce(t, '') = '' then return; end if;
+  update orders set note = concat_ws(E'\n', note, to_char(now() at time zone 'America/Edmonton', 'Mon FMDD') || ': ' || t)
+    where code = upper(trim(p_code)) and status = 'open' and kind = 'request' and length(coalesce(note, '')) + length(t) < 1480;
+  if not found then raise exception 'No room for more notes, or this request is closed'; end if;
+end $$;
+revoke execute on function add_note(text, text) from public; grant execute on function add_note(text, text) to anon, authenticated;
 
 -- Notes go when the nickname goes, 2 years after pickup (replaces the job in retention.sql).
 select cron.schedule('forget-nicknames', '20 3 * * *',

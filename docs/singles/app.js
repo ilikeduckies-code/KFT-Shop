@@ -57,7 +57,7 @@ function keepCodeHTML(code, kind) {
   return `<div class="keep"><b>Save your code: ${code}</b>
     <p>There are no accounts, so this code is the only way back to your ${kind === "request" ? "request" : "offer"}. Screenshot it or bookmark the link.</p>
     <p class="keeplink"><a href="status.html?code=${code}">${url.replace(/^https?:\/\//, "")}</a> <button type="button" class="btn ghost small" data-copy="${url}">Copy link</button></p>
-    ${kind === "request" ? `<p><b>Check back the day before pickup.</b> Once the vendor confirms how many cards they have, your request page shows it. Confirm pickup there, or remove cards or cancel.</p>` : ""}</div>`;
+    ${kind === "request" ? `<p><b>Check back the day before pickup.</b><br>Once the vendor confirms how many cards they have, your request page shows it. Confirm pickup there, or remove cards or cancel.</p>` : ""}</div>`;
 }
 const discordHTML = () => `<p class="dnote">Want to hear what's in stock and when vendors are coming? <a href="${DISCORD}" target="_blank" rel="noopener">Join the KFT Discord</a>.</p>`;
 // Ways to talk to a vendor: the KFT Discord, plus the vendor's own socials that take messages. Keys match orders.contact (singles/contact.sql).
@@ -250,7 +250,7 @@ const DEMO = (() => {
     async setHave(c, n, have) { const d = get(), l = byCode(d, c).lines.find(l => l.n === n); l.have = have; l.bring = have > 0; put(d); },
     async askPlayer(c) { const d = get(), o = byCode(d, c); Object.assign(o, { confirm: "asked", askedAt: new Date().toISOString(), repliedAt: null }); put(d); },
     async confirmPickup(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") Object.assign(o, { confirm: "yes", repliedAt: new Date().toISOString() }); put(d); },
-    async setNote(c, note) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.note = note.trim() || null; put(d); },
+    async addNote(c, note) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.note = [o.note, `${new Date().toLocaleDateString("en-CA", { month: "short", day: "numeric" })}: ${note.trim()}`].filter(Boolean).join("\n"); put(d); },
     async setVendorNote(c, note) { const d = get(); byCode(d, c).vendorNote = note.trim() || null; put(d); },
     async dropLine(c, n) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.lines.find(l => l.n === n).dropped = true; put(d); },
     async noStock(c) { const d = get(), o = byCode(d, c); o.lines.forEach(l => { l.have = 0; l.bring = false; }); Object.assign(o, { status: "unfilled", confirm: "asked", closed: new Date().toISOString() }); put(d); },
@@ -313,7 +313,7 @@ const SUPA = (() => {
     async setHave(code, n, have) { must(await (await client()).from("order_lines").update({ have, bring: have > 0 }).eq("code", code).eq("n", n)); },
     async askPlayer(code) { must(await (await client()).rpc("ask_player", { p_code: code })); },
     async confirmPickup(code) { must(await (await client()).rpc("confirm_pickup", { p_code: code })); },
-    async setNote(code, note) { must(await (await client()).rpc("set_note", { p_code: code, p_note: note })); },
+    async addNote(code, note) { must(await (await client()).rpc("add_note", { p_code: code, p_note: note })); },
     async setVendorNote(code, note) { must(await (await client()).from("orders").update({ vendor_note: note.trim() || null }).eq("code", code)); },
     async dropLine(code, n) { must(await (await client()).rpc("drop_line", { p_code: code, p_n: n })); },
     async noStock(code) { const c = await client(); must(await c.from("order_lines").update({ have: 0, bring: false }).eq("code", code)); must(await c.rpc("ask_player", { p_code: code })); },
@@ -328,7 +328,7 @@ const myCodes = () => { try { return JSON.parse(localStorage.getItem(MINE)) || [
 const rememberCode = c => { try { localStorage.setItem(MINE, JSON.stringify([c, ...myCodes().filter(x => x !== c)].slice(0, 20))); } catch (e) {} };
 { const place = API.placeOrder; API.placeOrder = async (k, o) => { const c = await place(k, o); rememberCode(c); return c; }; }
 // Plain-language message for a failed call.
-const oops = e => (console.error(e), e && /^(Too many|This vendor only)/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
+const oops = e => (console.error(e), e && /^(Too many|This vendor only|No room)/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
 
 /* ---------- Add buttons: magnetic pull and a liquid glass fill ---------- */
 const FINE = matchMedia("(hover:hover) and (pointer:fine)").matches, CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
