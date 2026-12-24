@@ -265,4 +265,6 @@ export function splash(host) {
   const [effect, end] = [[jinx, 800], [ziggs, 1150], [lux, 1300], [chogath, 900], [fortune, 1500]][k % 5]; effect(low, high, k); // end: ms until it has played out
   // Gone half a second after it has played.
   for (const x of [low, high]) x.animate({ opacity: [1, 0] }, { duration: 300, delay: end + 200, easing: "ease-in-out", fill: "forwards" }).onfinish = () => x.remove();
+  host.getAnimations({ subtree: true }).forEach(a => a.playbackRate = 2); // everything above is timed at half speed; the card slamming in speeds up too, so it still lands on the hit
+  return end / 2;
 }

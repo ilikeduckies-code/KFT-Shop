@@ -436,6 +436,19 @@ function decode(el) {
       if (busy) requestAnimationFrame(tick); };
     requestAnimationFrame(tick); });
 }
+// Same effect for amounts: the digits keep changing, then lock in left to right by `ms`. A redraw meanwhile replaces them, so it always shows the real amount.
+function roll(el, ms) {
+  const text = el.textContent;
+  el.classList.add("dec"); el.innerHTML = esc(text).replace(/^\d+|\$[\d.]+/g, n => n.replace(/\d/g, d => `<span class="c s">${d}</span>`));
+  const cs = $$(".c", el), last = cs.map(c => c.textContent), size = parseFloat(getComputedStyle(el).fontSize), t0 = performance.now(); if (!cs.length) return;
+  cs.map(c => c.getBoundingClientRect().width).forEach((w, i) => cs[i].style.width = w / size + "em");
+  const tick = now => { const t = now - t0;
+    if (!cs[0].isConnected) return;
+    if (t >= ms) { el.textContent = text; return; }
+    cs.forEach((c, i) => { const on = t < ms * (.55 + .45 * (i + 1) / cs.length); c.classList.toggle("s", on); c.textContent = on ? (Math.floor(Math.max(t, 0) / 55) * 7 + i * 3 + 1) % 10 : last[i]; });
+    requestAnimationFrame(tick); };
+  tick(t0);
+}
 // Removing a line: it slides aside and its row closes up, then the list redraws.
 function collapse(el, done) {
   if (CALM || !el || !el.animate) return done();
