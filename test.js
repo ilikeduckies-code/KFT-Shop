@@ -33,6 +33,14 @@ const mat = { name: "Playmat: Riftbound Radiance", game: groupOf("Playmat: Riftb
 assert.ok(mat.game === "Accessories" && inGame(mat, "Riftbound") && inGame(mat, "Accessories") && !inGame(mat, "Pokémon"));
 console.log("ok 3");
 
+// Item page: sale price, stock bar, sold-out boxes with packs left, and names escaped.
+const { productPage } = require("./build.js");
+const item = { name: "Riftbound <b> EB-03", slug: "x", game: "Riftbound", price: 100, sale: 70, qty: 0, full: 4, packs: 5, packPrice: 9.99, perBox: 20, deal: "3 for $25" };
+const html = productPage(item, null, [items[1]], {});
+assert.ok(html.includes("Save $30<") && html.includes("$70<sup>.00</sup>") && html.includes("Boxes sold out") && html.includes("Packs going fast") && html.includes("3 for $25"));
+assert.ok(!html.includes("Riftbound <b>") && html.includes('<span class="nw">EB-03</span>') && html.includes('href="/sleeves/"'));
+console.log("ok 4");
+
 // Flicking a singles card: which throws reach the request box (docs/singles/flick.js).
 import("data:text/javascript," + encodeURIComponent(require("fs").readFileSync(require("path").join(__dirname, "docs/singles/flick.js"), "utf8"))).then(({ lands, banked, turned, power }) => {
   const box = { left: 900, right: 1200, top: 100, bottom: 900 }, bar = { left: 0, right: 375, top: 750, bottom: 812 };
