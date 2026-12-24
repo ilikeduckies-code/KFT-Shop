@@ -5,9 +5,13 @@
 <link rel="canonical" href="https://shop.kungfuteacalgary.ca/singles/"><meta property="og:type" content="website"><meta property="og:title" content="Riftbound Singles in Calgary | KFTCG Singles"><meta property="og:description" content="Riftbound singles in Calgary: search a card or paste your deck, then pick up from a local vendor at game night at Kung Fu Tea Huntington, NE Calgary. Prices in CAD."><meta property="og:url" content="https://shop.kungfuteacalgary.ca/singles/">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@900&text=%E9%BB%84%E9%A3%9E%E9%B8%BF&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css?v=64b91d80">
 <style>
-.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;min-height:min(92vh - 64px,880px);padding-block:40px 70px;padding-inline:max(var(--pad),(100% - 1920px)/2)} /* very wide screens: centred, just wide enough for the headline on two lines */
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;min-height:min(92vh - 64px,880px);padding-block:40px 70px} /* full width like the other sections; the height and .stage caps keep it a sensible size on very wide screens */
+/* 黄飞鸿 (Wong Fei-hung) printed as a dot screen behind the hero, under the tossed cards; the last one tucks behind the card fan */
+.big{position:absolute;inset:0;z-index:0;display:flex;align-items:center;font:900 18vw/1 "Noto Serif SC",serif;color:transparent;pointer-events:none;user-select:none;--dot:67,119,73;background:radial-gradient(circle,rgba(var(--dot),.4) 0 34%,transparent 40%) 0 0/4px 4px,rgba(var(--dot),.08);-webkit-background-clip:text;background-clip:text}html.dk .big{--dot:120,170,126}
+@media (max-width:900px){.big{align-items:flex-start;font-size:33vw}}@media (max-width:600px){.big{left:auto;flex-direction:column;font-size:48vw}}
 .cta{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap}
 .beta{max-width:34em;margin:26px 0 0;padding-left:14px;border-left:3px solid var(--g);font-size:15px;color:var(--mute)}.beta b{display:block;font:500 14px/1.6 Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--g3)}html.dk .beta,html.dk .beta b{color:#c9d1ca}
 /* Hero stage: one fan per vendor. Front fan (.on) is fanned out; the others wait behind as faded ghosts (.next/.prev). */
@@ -110,6 +114,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main>
 <div class="wrap hero">
+  <div class="big" lang="zh-Hans" aria-hidden="true"><span>黄</span><span>飞</span><span>鸿</span></div>
   <div class="copy"><h1><span class="eye">Riftbound singles in Calgary · Kung Fu Tea Huntington</span> Ask for the cards.<br>Pick them up at game night.</h1>
   <p class="lead">Search a card or paste your deck. A local vendor brings what they have to the next game night, and you pay them at the table.</p>
   <div class="cta"><a class="btn" href="#find">Find cards</a><a class="btn ghost" href="sell.html">Sell your cards</a></div>
