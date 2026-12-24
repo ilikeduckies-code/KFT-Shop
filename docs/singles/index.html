@@ -399,7 +399,7 @@ function add(id, ver) {
   const was = req.findIndex(r => r.id === id && r.ver === ver), l = was < 0 ? { id, ver, qty: 0 } : req.splice(was, 1)[0];
   l.qty++; req.unshift(l); keepCart(); draw(); arrive(was < 0 ? req.length : was);
 }
-let splash = null; import("./splash.js?v=759d76a7").then(m => splash = m.splash).catch(e => console.error(e)); // without it the new line is just tinted
+let splash = null; import("./splash.js?v=74a756ac").then(m => splash = m.splash).catch(e => console.error(e)); // without it the new line is just tinted
 // Plays on the line just added; `from` is where it was in the list, so only the lines it passed slide down.
 function arrive(from) {
   const [top, ...rest] = $$("#lines .line"), bar = $("#mbar"); top.classList.add("new");
