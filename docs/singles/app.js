@@ -6,18 +6,21 @@ const money = n => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2);
 const VER = { N: "Normal", F: "Foil" };
 
 /* ---------- Event nights ---------- */
-// PLACEHOLDER schedule until the real event list is wired in: Riftbound night every Friday 6:30 p.m. at Huntington.
-const EVENT_NIGHTS = [{ day: 5, time: "6:30 p.m.", h: 18, m: 30, name: "Riftbound game night" }];
+// Riftbound game nights, [{ iso, time }], from the official event page. singles-data.js refreshes the file every 3 hours; loadCards reads it.
+let EVENTS = [];
 const NO_PICKUP = ["2026-12-25", "2027-01-01"]; // no pickups or game nights on these dates
 const PLACE = "Kung Fu Tea Huntington, 564 64 Ave NE, Calgary";
-// Next n event dates. Same-day cutoff: a request made on an event day goes to the following event.
-function nextEvents(n = 4, now = new Date()) {
-  const out = [], d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  for (let i = 1; out.length < n && i < 60; i++) {
-    const day = new Date(d); day.setDate(d.getDate() + i);
-    for (const e of EVENT_NIGHTS) if (day.getDay() === e.day && !NO_PICKUP.includes(day.toISOString().slice(0, 10))) out.push({ ...e, date: day, iso: day.toISOString().slice(0, 10) });
-  }
-  return out;
+const calgaryDay = (now = new Date(), plus = 0) => new Date(+now - 6 * 36e5 + plus * 864e5).toISOString().slice(0, 10); // Alberta is UTC-6 all year
+const dayOf = iso => new Date(iso + "T12:00");
+// Next n event dates, up to the 60 days place_order takes. Same-day cutoff: a request made on an event day goes to the following event.
+const nextEvents = (n = 4, now = new Date()) => EVENTS.filter(e => e.iso > calgaryDay(now) && e.iso < calgaryDay(now, 60) && !NO_PICKUP.includes(e.iso)).slice(0, n).map(e => ({ ...e, date: dayOf(e.iso) }));
+const nightText = iso => { const e = EVENTS.find(e => e.iso === iso); return fmtDate(dayOf(iso)) + (e ? ", " + e.time : ""); };
+// Fills the pickup list, with the vendor's away days greyed out. Keeps the day already picked if it's still open.
+function fillNights(v, days, note = "") {
+  const el = $("#event"), was = el.value, off = days.filter(p => v && v.away.includes(p.iso));
+  el.innerHTML = (off.length < days.length ? "" : '<option value="">No open days right now</option>') + days.map(p => { const gone = off.includes(p);
+    return `<option value="${p.iso}"${gone ? " disabled" : p.iso === was ? " selected" : ""}>${fmtDate(p.date)}${p.time ? ", " + p.time : ""}${gone ? " (vendor away)" : ""}</option>`; }).join("");
+  $("#eventNote").textContent = note + (off.length ? ` ${v.name} can't make it on ${off.map(p => fmtDate(p.date)).join(" or ")}.` : "");
 }
 // Another-day pickups: any day in the next two weeks, from 6 p.m. until half an hour before Kung Fu Tea Huntington closes
 // (9 p.m., 10 p.m. Friday and Saturday). place_order in singles/pickup.sql checks the same hours.
@@ -31,7 +34,8 @@ const fmtDate = d => d.toLocaleDateString("en-CA", { weekday: "long", month: "lo
 let DATA = null, BYID = {};
 async function loadCards() {
   if (DATA) return DATA;
-  const r = await fetch("data/riftbound.json");
+  const [r, nights] = await Promise.all([fetch("data/riftbound.json"), fetch("data/events.json").then(x => x.json()).catch(e => (console.error(e), []))]);
+  EVENTS = nights;
   if (!r.ok) throw new Error("card data " + r.status);
   DATA = await r.json();
   for (const c of DATA.cards) { BYID[c.id] = c; c._s = (c.n + " " + c.v + " " + c.s + " " + c.no + " " + (DATA.sets[c.s] || "")).toLowerCase(); }
@@ -234,15 +238,15 @@ const DEMO = (() => {
   const put = d => localStorage.setItem(KEY, JSON.stringify(d));
   const byCode = (d, c) => d.orders.find(o => o.code === String(c).toUpperCase().trim());
   return {
-    async vendors() { return get().vendors.filter(v => v.active !== false); },
+    async vendors() { return get().vendors.filter(v => v.active !== false).map(v => ({ away: [], ...v })); },
     async placeOrder(kind, o) { const d = get(), code = newCode(kind === "request" ? "RB" : "SL"); const v = d.vendors.find(x => x.id === o.vendorId);
       d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, time: o.otherDay ? o.time : null, contact: o.contact || null, minPrice: kind === "request" ? v.minPrice || null : null, note: o.note || null, status: "open", created: new Date().toISOString(),
         lines: o.lines.map((l, i) => ({ n: i + 1, id: l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, bring: true })) }); put(d); return code; },
-    async getOrder(c) { const o = byCode(get(), c); return o ? { ...o, socials: (get().vendors.find(v => v.id === o.vendorId) || {}).socials, reliable: (get().vendors.find(v => v.id === o.vendorId) || {}).reliable, hasEmail: !!o.email, email: undefined } : null; },
+    async getOrder(c) { const o = byCode(get(), c); return o ? { ...o, socials: (get().vendors.find(v => v.id === o.vendorId) || {}).socials, reliable: (get().vendors.find(v => v.id === o.vendorId) || {}).reliable, away: ((get().vendors.find(v => v.id === o.vendorId) || {}).away || []).includes(o.event), hasEmail: !!o.email, email: undefined } : null; },
     async cancel(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { o.status = "cancelled"; o.closed = new Date().toISOString(); put(d); } },
     async forgetEmail(c) { const d = get(), o = byCode(d, c); if (o) { o.email = null; put(d); } },
     async sendLink() { return { preview: true }; },
-    async me() { return get().vendors.find(v => v.id === sessionStorage.getItem(SESS)) || null; },
+    async me() { const v = get().vendors.find(v => v.id === sessionStorage.getItem(SESS)); return v ? { away: [], ...v } : null; },
     previewSignIn(id) { sessionStorage.setItem(SESS, id); },
     async signOut() { sessionStorage.removeItem(SESS); },
     async saveVendor(v) { const d = get(); d.vendors = d.vendors.map(x => x.id === v.id ? v : x); put(d); },
@@ -272,7 +276,7 @@ const SUPA = (() => {
   };
   const must = ({ data, error }) => { if (error) throw error; return data; };
   const num = x => x == null ? undefined : +x;
-  const toVendor = (v, items, rules) => ({ id: v.id, name: v.name, blurb: v.blurb, collectr: v.collectr || "", socials: v.socials || {}, notify: [].concat(v.notify || []), buying: v.buying, showcaseOnly: !!v.showcase_only, minPrice: v.min_price == null ? null : +v.min_price, reliable: !!v.reliable,
+  const toVendor = (v, items, rules) => ({ id: v.id, name: v.name, blurb: v.blurb, collectr: v.collectr || "", socials: v.socials || {}, notify: [].concat(v.notify || []), buying: v.buying, showcaseOnly: !!v.showcase_only, minPrice: v.min_price == null ? null : +v.min_price, reliable: !!v.reliable, away: v.away || [],
     terms: { text: v.terms_text, pays: v.terms_pays, condition: v.terms_condition },
     buyList: { defaultPay: { type: v.default_pay_type, value: +v.default_pay_value }, items: items.filter(i => i.vendor_id === v.id).sort((a, b) => a.position - b.position).map(i => ({ cardId: i.card_id, ver: i.ver, pay: i.pay_type ? { type: i.pay_type, value: +i.pay_value } : null })) },
     rules: rules.filter(r => r.vendor_id === v.id).sort((a, b) => a.position - b.position).map(r => ({ id: r.id, name: r.name, on: r.enabled, minQty: r.min_qty, pay: { type: r.pay_type, value: +r.pay_value },
@@ -298,13 +302,13 @@ const SUPA = (() => {
     async me() { const c = await client(); const { data: { session } } = await c.auth.getSession(); if (!session) return null;
       const m = must(await c.from("vendor_members").select("vendor_id").eq("user_id", session.user.id)); if (!m.length) return { notVendor: session.user.email };
       vid = m[0].vendor_id;
-      const [v, items, rules] = await Promise.all([c.from("vendors").select("id,name,blurb,collectr,socials,notify,buying,showcase_only,min_price,reliable,terms_text,terms_pays,terms_condition,default_pay_type,default_pay_value").eq("id", vid).single(),
+      const [v, items, rules] = await Promise.all([c.from("vendors").select("id,name,blurb,collectr,socials,notify,buying,showcase_only,min_price,reliable,away,terms_text,terms_pays,terms_condition,default_pay_type,default_pay_value").eq("id", vid).single(),
         c.from("buy_list_items").select("*").eq("vendor_id", vid), c.from("buy_rules").select("*").eq("vendor_id", vid)]).then(r => r.map(must));
       return toVendor(v, items, rules); },
     async signOut() { await (await client()).auth.signOut({ scope: "local" }); },
     async signOutEverywhere() { await (await client()).auth.signOut({ scope: "global" }); },
     async saveVendor(v) { const c = await client();
-      must(await c.from("vendors").update({ blurb: v.blurb || "", collectr: v.collectr || null, socials: v.socials || {}, notify: v.notify, buying: !!v.buying, showcase_only: !!v.showcaseOnly, min_price: v.minPrice || null, terms_text: v.terms.text, terms_pays: v.terms.pays, terms_condition: v.terms.condition,
+      must(await c.from("vendors").update({ blurb: v.blurb || "", collectr: v.collectr || null, socials: v.socials || {}, notify: v.notify, buying: !!v.buying, showcase_only: !!v.showcaseOnly, min_price: v.minPrice || null, away: v.away, terms_text: v.terms.text, terms_pays: v.terms.pays, terms_condition: v.terms.condition,
         default_pay_type: v.buyList.defaultPay.type, default_pay_value: v.buyList.defaultPay.value || 0 }).eq("id", v.id));
       must(await c.rpc("save_buy_list", { p_vendor: v.id, p_items: v.buyList.items.map((i, n) => ({ card_id: i.cardId, ver: i.ver, pay_type: i.pay ? i.pay.type : null, pay_value: i.pay ? i.pay.value : null, position: n })) }));
       must(await c.rpc("save_rules", { p_vendor: v.id, p_rules: v.rules.map((r, n) => ({ id: r.id, position: n, name: r.name || "Rule", enabled: r.on !== false, min_price: r.when.minPrice ?? null, max_price: r.when.maxPrice ?? null,
@@ -332,7 +336,7 @@ const rememberCode = c => { try { localStorage.setItem(MINE, JSON.stringify([c, 
 { const all = API.vendors; API.vendors = async () => (await all()).sort((a, b) => !!a.showcaseOnly - !!b.showcaseOnly || !!b.reliable - !!a.reliable); }
 { const place = API.placeOrder; API.placeOrder = async (k, o) => { const c = await place(k, o); rememberCode(c); return c; }; }
 // Plain-language message for a failed call.
-const oops = e => (console.error(e), e && /^(Too many|This vendor only|No room)/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
+const oops = e => (console.error(e), e && /^(Too many|This vendor|No room)/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
 
 /* ---------- Add buttons: magnetic pull and a liquid glass fill ---------- */
 const FINE = matchMedia("(hover:hover) and (pointer:fine)").matches, CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -511,7 +515,8 @@ document.addEventListener("pointerout", e => { const s = sealHost(e); if (s && !
 
 /* ---------- Self-check (runs once per page load, console only) ---------- */
 function selfCheck() {
-  { const t = new Date(2026, 11, 22); console.assert(nextEvents(2, t).map(e => e.iso).join() === "2027-01-08,2027-01-15" && !pickupDays(14, t).some(p => NO_PICKUP.includes(p.iso)), "closed dates are off the pickup lists"); }
+  { const t = new Date("2026-12-22T18:00Z"), keep = EVENTS; EVENTS = ["2026-12-22", "2026-12-25", "2026-12-29", "2027-01-05", "2027-03-30"].map(iso => ({ iso, time: "6:30 p.m." }));
+    console.assert(nextEvents(4, t).map(e => e.iso).join() === "2026-12-29,2027-01-05" && calgaryDay(new Date("2026-12-23T05:59Z")) === "2026-12-22" && !pickupDays(14, t).some(p => NO_PICKUP.includes(p.iso)), "pickup lists: not today, not closed dates, not past 60 days"); EVENTS = keep; }
   const fake = { id: 1, s: "RAD", r: "Rare", usd: { N: 10 } }, cheap = { id: 2, s: "OGN", r: "Common", usd: { N: 0.1 } };
   const keep = DATA; DATA = { rate: { usdcad: 1.5 }, cards: [] };
   try {

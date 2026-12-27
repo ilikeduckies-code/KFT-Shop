@@ -56,6 +56,23 @@ const TCG_IMAGES = new Set([724656]); // Ziggs, Hexplosives Expert (Signature)
 // "RAD" + "038/167" → "RAD-038"; "OGN" + "066a/298" → "OGN-066A"
 function keyOf(set, number) { return (set + "-" + String(number).split("/")[0].trim()).toUpperCase(); }
 
+// Riftbound game nights for the pickup lists, from KFT-Events (a daily copy of the official Riftbound event page).
+const NIGHTS = path.join(__dirname, "docs", "singles", "data", "events.json");
+function gameNights(feed) {
+  const out = {};
+  for (const e of feed) {
+    if (!/^https:\/\/playriftbound\.com\//.test(e.url) || isNaN(Date.parse(e.start))) continue; // other games come from other sites
+    const s = new Date(Date.parse(e.start) - 6 * 36e5).toISOString(), iso = s.slice(0, 10), h = +s.slice(11, 13); // Alberta is UTC-6 all year
+    if (!out[iso] || s < out[iso].s) out[iso] = { s, iso, time: `${h % 12 || 12}:${s.slice(14, 16)} ${h < 12 ? "a.m." : "p.m."}` }; // two events in one day: the first one
+  }
+  return Object.values(out).sort((a, b) => a.s < b.s ? -1 : 1).map(({ iso, time }) => ({ iso, time }));
+}
+async function saveNights() {
+  const n = gameNights(await get("https://ilikeduckies-code.github.io/KFT-Events/events.json"));
+  if (!n.length) throw new Error("no Riftbound nights in the feed");
+  fs.writeFileSync(NIGHTS, JSON.stringify(n));
+  console.log(`${n.length} game nights, next ${n[0].iso}`);
+}
 async function main() {
   const [groups, rate, updated, imgs, rcImgs] = await Promise.all([
     get(`https://tcgcsv.com/tcgplayer/${CAT}/groups`),
@@ -128,6 +145,10 @@ if (process.argv[2] === "--test") {
   assert.strictEqual(run("2026-12-17", { N: 12 }).up.length, 1); // same day again: no new column
   assert.strictEqual(imgFile("https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/0febae9c-744x1039.png?accountingTag=RB"), "0febae9c-744x1039");
   assert.strictEqual(imgFile("https://evil.example/game_data_live/0febae9c-744x1039.png"), null);
-  console.log("movers self-check ok"); process.exit(0);
+  const rb = "https://playriftbound.com/en-US/events/1";
+  assert.deepStrictEqual(gameNights([{ start: "2027-01-24T19:00:00Z", url: rb }, { start: "2027-01-06T00:30:00Z", url: rb }, { start: "2027-01-24T17:00:00Z", url: rb }, { start: "2027-01-03T19:00:00Z", url: "https://www.bandai-tcg-plus.com/event/1" }, { start: null, url: rb }]),
+    [{ iso: "2027-01-05", time: "6:30 p.m." }, { iso: "2027-01-24", time: "11:00 a.m." }]);
+  console.log("movers and game nights self-check ok"); process.exit(0);
 }
-main().catch(e => { console.error(e); process.exit(1); });
+// If the event list can't be read, the last saved nights stay up and prices still update.
+saveNights().catch(e => console.warn("Game nights kept as they were:", e.message)).then(main).catch(e => { console.error(e); process.exit(1); });

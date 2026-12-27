@@ -14,9 +14,12 @@ alter table vendors add column if not exists min_price numeric(6,2) check (min_p
 alter table vendors add column if not exists reliable boolean not null default false;
 alter table orders add column if not exists min_price numeric(6,2);
 grant select (min_price, reliable), update (min_price) on vendors to authenticated;
+-- Days the vendor can't come. Players can't pick them; requests already booked for one show a notice.
+alter table vendors add column if not exists away date[] not null default '{}' check (cardinality(away) <= 100);
+grant select (away), update (away) on vendors to authenticated;
 grant select (min_price) on orders to authenticated;
 create or replace view vendors_public as
-  select id, name, blurb, buying, terms_text, terms_pays, terms_condition, default_pay_type, default_pay_value, collectr, socials, showcase_only, min_price, reliable from vendors where active;
+  select id, name, blurb, buying, terms_text, terms_pays, terms_condition, default_pay_type, default_pay_value, collectr, socials, showcase_only, min_price, reliable, away from vendors where active;
 grant select on vendors_public to anon, authenticated;
 revoke insert, update, delete, truncate on vendors_public from anon, authenticated;
 
@@ -50,6 +53,8 @@ begin
   if p_event < current_date or p_event > current_date + 60 then raise exception 'bad date'; end if;
   if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) not between 1 and 300 then raise exception 'bad lines'; end if;
   if not exists (select 1 from vendors where id = p_vendor and active and (p_kind = 'request' or buying)) then raise exception 'vendor'; end if;
+  if exists (select 1 from vendors where id = p_vendor and p_event = any(away)) then
+    raise exception 'This vendor can''t make it that day' using errcode = 'P0422'; end if;
   -- Showcase-only vendors: every requested card and version has to be in their showcase.
   if p_kind = 'request' and exists (select 1 from vendors where id = p_vendor and showcase_only)
      and exists (select 1 from jsonb_array_elements(p_lines) x where not exists (select 1 from vendor_stock s
@@ -103,7 +108,7 @@ CREATE OR REPLACE FUNCTION public.get_order(p_code text)
  SET search_path TO 'public'
 AS $function$
   select jsonb_build_object('code', o.code, 'kind', o.kind, 'vendorId', o.vendor_id, 'vendor', v.name, 'nickname', o.nickname, 'event', o.event_date,
-    'otherDay', o.other_day, 'time', o.pickup_time, 'status', o.status, 'confirm', o.confirm, 'askedAt', o.asked_at, 'repliedAt', o.replied_at, 'contact', o.contact, 'socials', v.socials, 'minPrice', o.min_price, 'reliable', v.reliable, 'note', o.note, 'vendorNote', o.vendor_note,
+    'otherDay', o.other_day, 'time', o.pickup_time, 'status', o.status, 'confirm', o.confirm, 'askedAt', o.asked_at, 'repliedAt', o.replied_at, 'contact', o.contact, 'socials', v.socials, 'minPrice', o.min_price, 'reliable', v.reliable, 'away', o.event_date = any(v.away), 'note', o.note, 'vendorNote', o.vendor_note,
     'hasEmail', exists (select 1 from order_contacts k where k.code = o.code),
     'lines', (select jsonb_agg(jsonb_build_object('n', l.n, 'id', l.card_id, 'ver', l.ver, 'qty', l.qty, 'est', l.est, 'why', l.why, 'bring', l.bring,
                 'have', line_have(l), 'set', l.have is not null or not l.bring, 'dropped', l.dropped, 'name', l.name, 'firm', l.firm) order by l.n) from order_lines l where l.code = o.code))

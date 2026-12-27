@@ -52,7 +52,7 @@
       <p class="note"><span id="payNote">An estimate from today's market price and this vendor's own rules. They check condition and confirm the final amount at the table.</span> <a href="pricing.html#buying">How buy prices work</a></p>
       <table class="cmp" id="cmp" hidden><thead><tr><th>Vendor</th><th class="num">Estimate</th></tr></thead><tbody></tbody></table>
       <form id="send">
-        <label for="event">Bring them to</label><select id="event"></select>
+        <label for="event">Bring them to</label><select id="event" required></select><p class="note" id="eventNote"></p>
         <div class="row2"><div><label for="nick">Nickname</label><input id="nick" required maxlength="30"></div><div hidden><label for="email">Email (optional)</label><input id="email" type="email"></div></div><!-- email hidden until request emails are set up -->
         <p class="note keepnote">After you send, you get a code like SL-7K2M9Q. <b>Save it</b> (screenshot or bookmark): it's how you check your offer. Find it later under My requests.</p>
         <button class="btn" style="width:100%;margin-top:14px">Send to vendor</button><p class="note" id="sendMsg" role="status"></p>
@@ -62,7 +62,7 @@
 </div></section>
 <section class="cream wants" id="buylist"><div class="wrap"><div class="eye">On their buy list</div><h2 id="wantsH">Cards this vendor wants</h2><div class="grid" id="wants"></div></div></section>
 </main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=c7d7c162"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=05d7cc81"></script>
 <script>
 chrome("sell.html");
 const d = { vendors: [] };
@@ -76,7 +76,7 @@ function vendorsHTML() {
     <p class="mute">${esc(v.terms.pays)} · ${esc(v.terms.condition)}</p><p style="margin-top:8px;font-size:14px">${esc(v.terms.text)}</p>
     <ul>${v.buyList.items.length ? `<li><b>Buy list:</b> ${v.buyList.items.length} cards, from ${payText(v.buyList.defaultPay)}</li>` : ""}${(v.rules || []).filter(r => r.on !== false).map(r => `<li>${ruleLine(r)}</li>`).join("")}</ul></button>${v.buyList.items.length ? `<a class="link golist" href="#buylist" data-id="${v.id}">See their buy list →</a>` : ""}${socialsHTML(v)}</div>`).join("") || '<p class="empty">No vendors are buying right now.</p>';
 }
-$("#vendors").onclick = e => { const b = e.target.closest(".vcard,.golist"); if (!b) return; vendor = d.vendors.find(v => v.id === b.dataset.id); vendorsHTML(); draw(); wants(); redrawGrid();
+$("#vendors").onclick = e => { const b = e.target.closest(".vcard,.golist"); if (!b) return; vendor = d.vendors.find(v => v.id === b.dataset.id); fillNights(vendor, nextEvents()); vendorsHTML(); draw(); wants(); redrawGrid();
   if (b.matches(".golist")) { e.preventDefault(); $("#buylist").scrollIntoView({ behavior: CALM ? "auto" : "smooth" }); } };
 
 Promise.all([loadCards(), API.vendors()]).then(([, vs]) => {
@@ -84,7 +84,7 @@ Promise.all([loadCards(), API.vendors()]).then(([, vs]) => {
   if (!vendor) { $("#vendors").innerHTML = '<p class="empty">No vendors are buying right now.</p>'; return; }
   vendorsHTML(); run(); draw(); wants();
   ticker(c => { $("#q").value = c.n; run(); $("#q").scrollIntoView({ behavior: CALM ? "auto" : "smooth", block: "center" }); });
-  $("#event").innerHTML = nextEvents().map(e => `<option value="${e.iso}">${fmtDate(e.date)}, ${e.time}</option>`).join("");
+  fillNights(vendor, nextEvents());
 });
 function run() { results = search($("#q").value.trim()); shown = 0; $("#grid").innerHTML = ""; more(); $("#count").textContent = `${results.length} cards · ${rateLine()}`; }
 function tile(c) {

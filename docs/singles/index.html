@@ -162,7 +162,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
       <form id="send">
         <label for="vendor">Vendor</label><select id="vendor"></select>
         <p class="note" id="vendorNote" role="status" hidden></p>
-        <label for="event">Pickup</label><select id="event"></select>
+        <label for="event">Pickup</label><select id="event" required></select>
         <p class="note" id="eventNote"></p>
         <div id="big" class="warn" hidden>Over $100? You can ask the vendor for another day, still at Kung Fu Tea Huntington. <label class="check"><input type="checkbox" id="otherDay"> Ask for another day</label><div id="ptimeWrap" hidden><label for="ptime">Pickup time</label><select id="ptime"></select></div></div>
         <div class="row2"><div><label for="nick">Nickname</label><input id="nick" required maxlength="30" autocomplete="nickname"></div>
@@ -200,7 +200,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 </div></section>
 </main>
 <a class="mbar" id="mbar" href="#panel" hidden><span id="mbarN"></span><span>View request →</span></a>
-<script src="config.js?v=85536583"></script><script src="app.js?v=c7d7c162"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=05d7cc81"></script>
 <script>
 chrome("index.html"); decode($(".hero h1"));
 // Easter egg: untick it and every card falls (bearing.js, loaded only then).
@@ -388,12 +388,10 @@ $("#vendorNote").onclick = e => { if (e.target.id !== "dropOff") return; const o
 // Pickup: the next game nights, or with "another day" any day in the next two weeks after 6 p.m.
 function setPickup() {
   const other = $("#otherDay").checked; $("#ptimeWrap").hidden = !other;
-  $("#event").innerHTML = other ? pickupDays().map(p => `<option value="${p.iso}">${fmtDate(p.date)}</option>`).join("")
-    : nextEvents().map(e => `<option value="${e.iso}">${fmtDate(e.date)}, ${e.time}</option>`).join("");
-  $("#eventNote").textContent = other ? `Any day after 6 p.m. at ${PLACE}. It closes at 9 p.m., 10 p.m. on Friday and Saturday.` : `At ${PLACE}. Requests made on a game night go to the next one.`;
+  fillNights(vendorNow(), other ? pickupDays() : nextEvents(), other ? `Any day after 6 p.m. at ${PLACE}. It closes at 9 p.m., 10 p.m. on Friday and Saturday.` : `At ${PLACE}. Requests made on a game night go to the next one.`);
   setTimes();
 }
-function setTimes() { if ($("#otherDay").checked) $("#ptime").innerHTML = pickupTimes(new Date($("#event").value + "T12:00")).map(t => `<option value="${t}">${fmtTime(t)}</option>`).join(""); }
+function setTimes() { const was = $("#ptime").value; if ($("#otherDay").checked) $("#ptime").innerHTML = pickupTimes(dayOf($("#event").value)).map(t => `<option value="${t}"${t === was ? " selected" : ""}>${fmtTime(t)}</option>`).join(""); }
 $("#otherDay").onchange = setPickup; $("#event").onchange = setTimes; // firm prices are per vendor
 let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(run, 120); };
 $("#sort").onchange = run;
@@ -429,7 +427,7 @@ import("./flick.js?v=bad5a4f6").then(m => m.flick($("#grid"), { box: target, add
 // How the player wants to talk to the chosen vendor. Nothing is ticked for them, so they always pick.
 let contactFor = null;
 function drawContact(v) {
-  if (!v || contactFor === v.id) return; contactFor = v.id;
+  if (!v || contactFor === v.id) return; contactFor = v.id; setPickup(); // each vendor has their own away days
   const was = ($("#contact input:checked") || {}).value;
   $("#contact").innerHTML = `<legend>How do you want to talk to ${esc(v.name)}?</legend>` + [...contactsOf(v).map(([k, t]) => [k, k === "discord" ? "Message on the KFT Discord" : "Message on " + t]), ["none", "No messages"]]
     .map(([k, t]) => `<label class="chk"><input type="radio" name="contact" value="${k}" required ${k === was ? "checked" : ""}> ${t}</label>`).join("")

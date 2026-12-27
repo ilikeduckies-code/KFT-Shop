@@ -48,7 +48,7 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 @media (max-width:700px){.rule{grid-template-columns:1fr}}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=c7d7c162"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=05d7cc81"></script>
 <script>
 chrome("vendor.html");
 let d = { requests: [], sells: [] }, me = null, tab = "requests", sel = new Set();
@@ -92,7 +92,7 @@ async function start() {
     render();
   } catch (e) { $("#app").innerHTML = `<p class="warn">${esc(oops(e))}</p>`; }
 }
-const TABS = [["requests", "Requests"], ["sells", "Buy offers"], ["showcase", "Showcase"], ["buylist", "Buy list"], ["rules", "Buy rules"], ["terms", "Terms & settings"], ["history", "History"]];
+const TABS = [["requests", "Requests"], ["sells", "Buy offers"], ["nights", "Game nights"], ["showcase", "Showcase"], ["buylist", "Buy list"], ["rules", "Buy rules"], ["terms", "Terms & settings"], ["history", "History"]];
 function render() {
   const openR = d.requests.filter(r => r.vendorId === me.id && r.status === "open").length, openS = d.sells.filter(r => r.vendorId === me.id && r.status === "open").length;
   $("#app").innerHTML = `<div class="head"><div><div class="eye">Vendor · ${esc(me.name)}</div><h1 style="margin-bottom:0">Your table</h1>${reliableHTML(me)}</div>
@@ -100,7 +100,7 @@ function render() {
     <div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${k === tab}">${t}${k === "requests" && openR ? ` (${openR})` : ""}${k === "sells" && openS ? ` (${openS})` : ""}</button>`).join("")}</div><div id="pane" style="padding-bottom:80px"></div>`;
   $("#out").onclick = () => API.signOut().then(signIn);
   $(".tabs").onclick = e => { const b = e.target.closest(".tab"); if (b) { tab = b.dataset.t; sel.clear(); render(); } };
-  ({ requests, sells, showcase, buylist, rules, terms, history })[tab]();
+  ({ requests, sells, nights, showcase, buylist, rules, terms, history })[tab]();
 }
 const thumb = c => c && c.img ? `<img class="thumb" src="${imgOf(c, 80)}" alt="">` : '<span class="thumb"></span>';
 // A request can name a card that isn't in the card data: show its number instead of breaking the page.
@@ -112,7 +112,7 @@ const nameOf = id => id === "bulk" ? "Bulk cards (under $1 each)" : (card(id) ? 
 const brought = r => r.lines.reduce((n, l) => n + (lineNow(l, r.minPrice) || 0) * haveOf(l), 0);
 // Where the player's confirmation stands.
 const shortOf = r => r.lines.reduce((n, l) => n + (l.dropped ? 0 : l.qty - haveOf(l)), 0);
-const askState = r => r.confirm === "yes" ? `<span class="pill ok">Player confirmed pickup</span>`
+const askState = r => me.away.includes(r.event) ? `<span class="pill wait">You marked this day as away. Message the player if you can</span>` : r.confirm === "yes" ? `<span class="pill ok">Player confirmed pickup</span>`
   : r.confirm === "asked" ? `<span class="pill wait">Waiting on player since ${new Date(r.askedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric" })}. No reply by pickup counts as yes</span>` : "";
 function requests() {
   const mine = d.requests.filter(r => r.vendorId === me.id && r.status === "open").sort((a, b) => a.event.localeCompare(b.event) || (a.contact === "none") - (b.contact === "none")); // same day: players you can talk to come first
@@ -163,6 +163,17 @@ function sells() {
     : `<p class="empty" style="padding:30px 0">No buy offers yet. Players see your buy list and rules on the <a href="sell.html">sell page</a>.</p>`;
   $("#pane").onclick = e => { const a = e.target.dataset.a, box = e.target.closest(".box"); if (!a || !box) return;
     if (a === "rejected" && !confirm("Reject this offer? It closes, and the player sees that you're not buying these cards.")) return; const r = d.sells.find(x => x.code === box.dataset.code); act(API.closeOrder(r.code, a), () => { r.status = a; r.closed = new Date().toISOString(); render(); }); };
+}
+/* ---- Game nights: untick the ones you can't make ---- */
+function nights() {
+  const booked = iso => [...d.requests, ...d.sells].filter(r => r.vendorId === me.id && r.status === "open" && r.event === iso).length;
+  const days = EVENTS.filter(e => e.iso >= calgaryDay());
+  $("#pane").innerHTML = `<h2>Nights you're coming</h2><p class="note" style="max-width:60ch">Untick any night you can't make. Players can't pick that day anymore, and anyone already booked for it sees a notice on their request page. They don't get a message, so contact them if you can.</p>
+    ${days.map(e => { const n = booked(e.iso), off = me.away.includes(e.iso);
+      return `<label class="check" style="font-size:17px"><input type="checkbox" value="${e.iso}" ${off ? "" : "checked"}><span>${nightText(e.iso)}${n ? ` <span class="pill ${off ? "wait" : "ok"}">${n} booked</span>` : ""}</span></label>`; }).join("") || '<p class="empty">No game nights are listed right now.</p>'}
+    <p class="note" style="margin-top:18px">Dates come from Kung Fu Tea's official Riftbound event page.</p>`;
+  $("#pane").onchange = e => { const iso = e.target.value;
+    me.away = me.away.filter(x => x !== iso && x >= calgaryDay()).concat(e.target.checked ? [] : iso); persist(); nights(); $(`#pane [value="${iso}"]`).focus(); };
 }
 /* ---- Buy list: cards you want, with quick price edits ---- */
 const payPicker = (p, attr, allowDefault) => `<span class="pay"><select ${attr} data-k="type">${allowDefault ? `<option value="def" ${!p ? "selected" : ""}>List default</option>` : ""}<option value="pct" ${p && p.type === "pct" ? "selected" : ""}>% of market</option><option value="flat" ${p && p.type === "flat" ? "selected" : ""}>$ each</option></select><input ${attr} data-k="value" type="number" min="0" step="${p && p.type === "flat" ? "0.01" : "1"}" value="${p ? p.value : ""}" ${!p ? "disabled" : ""} aria-label="Amount"></span>`;
