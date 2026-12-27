@@ -241,9 +241,11 @@ const DEMO = (() => {
     async vendors() { return get().vendors.filter(v => v.active !== false).map(v => ({ away: [], ...v })); },
     async placeOrder(kind, o) { const d = get(), code = newCode(kind === "request" ? "RB" : "SL"); const v = d.vendors.find(x => x.id === o.vendorId);
       d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, time: o.otherDay ? o.time : null, contact: o.contact || null, minPrice: kind === "request" ? v.minPrice || null : null, note: o.note || null, status: "open", created: new Date().toISOString(),
-        lines: o.lines.map((l, i) => ({ n: i + 1, id: l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, bring: true })) }); put(d); return code; },
-    async getOrder(c) { const o = byCode(get(), c); return o ? { ...o, socials: (get().vendors.find(v => v.id === o.vendorId) || {}).socials, reliable: (get().vendors.find(v => v.id === o.vendorId) || {}).reliable, away: ((get().vendors.find(v => v.id === o.vendorId) || {}).away || []).includes(o.event), hasEmail: !!o.email, email: undefined } : null; },
+        lines: o.lines.map((l, i) => ({ n: i + 1, id: l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, bring: true,
+          ...(kind === "request" && (d.stock || []).some(s => s.vendorId === o.vendorId && s.id === l.id && s.ver === l.ver && s.out) ? { have: 0, bring: false } : {}) })) }); put(d); return code; },
+    async getOrder(c) { const o = byCode(get(), c); return o ? { ...o, socials: (get().vendors.find(v => v.id === o.vendorId) || {}).socials, reliable: (get().vendors.find(v => v.id === o.vendorId) || {}).reliable, awayDays: (get().vendors.find(v => v.id === o.vendorId) || {}).away || [], away: ((get().vendors.find(v => v.id === o.vendorId) || {}).away || []).includes(o.event), hasEmail: !!o.email, email: undefined } : null; },
     async cancel(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { o.status = "cancelled"; o.closed = new Date().toISOString(); put(d); } },
+    async move(c, iso) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { Object.assign(o, { event: iso, otherDay: false, time: null, moved: (o.moved || 0) + 1, confirm: null, askedAt: null, repliedAt: null }); put(d); } },
     async forgetEmail(c) { const d = get(), o = byCode(d, c); if (o) { o.email = null; put(d); } },
     async sendLink() { return { preview: true }; },
     async me() { const v = get().vendors.find(v => v.id === sessionStorage.getItem(SESS)); return v ? { away: [], ...v } : null; },
@@ -281,7 +283,7 @@ const SUPA = (() => {
     buyList: { defaultPay: { type: v.default_pay_type, value: +v.default_pay_value }, items: items.filter(i => i.vendor_id === v.id).sort((a, b) => a.position - b.position).map(i => ({ cardId: i.card_id, ver: i.ver, pay: i.pay_type ? { type: i.pay_type, value: +i.pay_value } : null })) },
     rules: rules.filter(r => r.vendor_id === v.id).sort((a, b) => a.position - b.position).map(r => ({ id: r.id, name: r.name, on: r.enabled, minQty: r.min_qty, pay: { type: r.pay_type, value: +r.pay_value },
       when: { minPrice: num(r.min_price), maxPrice: num(r.max_price), sets: r.sets, rarities: r.rarities, versions: r.versions } })) });
-  const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, time: o.pickup_time, contact: o.contact, minPrice: o.min_price == null ? null : +o.min_price, note: o.note, vendorNote: o.vendor_note, status: o.status, closed: o.closed_at, created: o.created_at,
+  const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, time: o.pickup_time, contact: o.contact, minPrice: o.min_price == null ? null : +o.min_price, note: o.note, vendorNote: o.vendor_note, moved: o.moved, status: o.status, closed: o.closed_at, created: o.created_at,
     confirm: o.confirm, askedAt: o.asked_at, repliedAt: o.replied_at, paid: o.paid == null ? null : +o.paid,
     lines: (o.order_lines || []).sort((a, b) => a.n - b.n).map(l => ({ n: l.n, id: l.card_id == null ? "bulk" : l.card_id, ver: l.ver, qty: l.qty, est: l.est == null ? null : +l.est, why: l.why, bring: l.bring, have: l.have, dropped: l.dropped, firm: l.firm })) });
   let vid = null;
@@ -295,6 +297,7 @@ const SUPA = (() => {
     async getOrder(code) { const c = await client(); const o = must(await c.rpc("get_order", { p_code: code })); if (!o) return null;
       return { ...o, lines: (o.lines || []).map(l => ({ ...l, id: l.id == null ? "bulk" : l.id, est: l.est == null ? null : +l.est })) }; },
     async cancel(code) { must(await (await client()).rpc("cancel_order", { p_code: code })); },
+    async move(code, iso) { must(await (await client()).rpc("move_order", { p_code: code, p_event: iso })); },
     async forgetEmail(code) { must(await (await client()).rpc("forget_email", { p_code: code })); },
     async sendLink(email) { const c = await client();
       // shouldCreateUser:false: only people Kung Fu Tea already added can sign in.
@@ -323,8 +326,8 @@ const SUPA = (() => {
     async setVendorNote(code, note) { must(await (await client()).from("orders").update({ vendor_note: note.trim() || null }).eq("code", code)); },
     async dropLine(code, n) { must(await (await client()).rpc("drop_line", { p_code: code, p_n: n })); },
     async noStock(code) { const c = await client(); must(await c.from("order_lines").update({ have: 0, bring: false }).eq("code", code)); must(await c.rpc("ask_player", { p_code: code })); },
-    async stock(vid) { return must(await (await client()).from("vendor_stock").select("*").eq("vendor_id", vid)).map(r => ({ vendorId: r.vendor_id, id: r.card_id, ver: r.ver, added: r.added, price: r.price == null ? null : +r.price })); },
-    async saveStock(rs) { must(await (await client()).from("vendor_stock").upsert([].concat(rs).map(r => ({ vendor_id: r.vendorId, card_id: r.id, ver: r.ver, added: r.added, price: r.price })))); },
+    async stock(vid) { return must(await (await client()).from("vendor_stock").select("*").eq("vendor_id", vid)).map(r => ({ vendorId: r.vendor_id, id: r.card_id, ver: r.ver, added: r.added, out: !!r.out, price: r.price == null ? null : +r.price })); },
+    async saveStock(rs) { must(await (await client()).from("vendor_stock").upsert([].concat(rs).map(r => ({ vendor_id: r.vendorId, card_id: r.id, ver: r.ver, added: r.added, out: !!r.out, price: r.price })))); },
     async delStock(r) { must(await (await client()).from("vendor_stock").delete().eq("vendor_id", r.vendorId).eq("card_id", r.id).eq("ver", r.ver)); },
   };
 })();
@@ -336,7 +339,7 @@ const rememberCode = c => { try { localStorage.setItem(MINE, JSON.stringify([c, 
 { const all = API.vendors; API.vendors = async () => (await all()).sort((a, b) => !!a.showcaseOnly - !!b.showcaseOnly || !!b.reliable - !!a.reliable); }
 { const place = API.placeOrder; API.placeOrder = async (k, o) => { const c = await place(k, o); rememberCode(c); return c; }; }
 // Plain-language message for a failed call.
-const oops = e => (console.error(e), e && /^(Too many|This vendor|No room)/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
+const oops = e => (console.error(e), e && /^(Too many|This vendor|This request|No room)/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
 
 /* ---------- Add buttons: magnetic pull and a liquid glass fill ---------- */
 const FINE = matchMedia("(hover:hover) and (pointer:fine)").matches, CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;

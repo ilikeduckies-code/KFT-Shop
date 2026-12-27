@@ -48,7 +48,7 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 @media (max-width:700px){.rule{grid-template-columns:1fr}}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=05d7cc81"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=58c6f8ef"></script>
 <script>
 chrome("vendor.html");
 let d = { requests: [], sells: [] }, me = null, tab = "requests", sel = new Set();
@@ -92,7 +92,7 @@ async function start() {
     render();
   } catch (e) { $("#app").innerHTML = `<p class="warn">${esc(oops(e))}</p>`; }
 }
-const TABS = [["requests", "Requests"], ["sells", "Buy offers"], ["nights", "Game nights"], ["showcase", "Showcase"], ["buylist", "Buy list"], ["rules", "Buy rules"], ["terms", "Terms & settings"], ["history", "History"]];
+const TABS = [["requests", "Requests"], ["sells", "Buy offers"], ["nights", "Game nights"], ["showcase", "Showcase"], ["outs", "Out of stock"], ["buylist", "Buy list"], ["rules", "Buy rules"], ["terms", "Terms & settings"], ["history", "History"]];
 function render() {
   const openR = d.requests.filter(r => r.vendorId === me.id && r.status === "open").length, openS = d.sells.filter(r => r.vendorId === me.id && r.status === "open").length;
   $("#app").innerHTML = `<div class="head"><div><div class="eye">Vendor · ${esc(me.name)}</div><h1 style="margin-bottom:0">Your table</h1>${reliableHTML(me)}</div>
@@ -100,7 +100,7 @@ function render() {
     <div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${k === tab}">${t}${k === "requests" && openR ? ` (${openR})` : ""}${k === "sells" && openS ? ` (${openS})` : ""}</button>`).join("")}</div><div id="pane" style="padding-bottom:80px"></div>`;
   $("#out").onclick = () => API.signOut().then(signIn);
   $(".tabs").onclick = e => { const b = e.target.closest(".tab"); if (b) { tab = b.dataset.t; sel.clear(); render(); } };
-  ({ requests, sells, nights, showcase, buylist, rules, terms, history })[tab]();
+  ({ requests, sells, nights, showcase, outs, buylist, rules, terms, history })[tab]();
 }
 const thumb = c => c && c.img ? `<img class="thumb" src="${imgOf(c, 80)}" alt="">` : '<span class="thumb"></span>';
 // A request can name a card that isn't in the card data: show its number instead of breaking the page.
@@ -123,7 +123,7 @@ function requests() {
     <table class="pull"><thead><tr><th></th><th>Card</th><th>Version</th><th>Set · No.</th><th class="num">Qty</th><th class="num">Market each</th></tr></thead><tbody>${pullRows.map(p => { const c = cardOr(p.id); return `<tr><td>${thumb(c)}</td><td>${esc(label(c))}</td><td>${VER[p.ver]}</td><td>${c.s} ${c.no}</td><td class="num">${p.qty}</td><td class="num">${cadOf(c, p.ver) == null ? "—" : money(cadOf(c, p.ver))}</td></tr>`; }).join("")}</tbody></table>
     <h2 style="margin-top:40px">Requests</h2>` : `<p class="empty" style="padding:30px 0">No open requests. New ones land here${notifyText(me) ? " and you get " + notifyText(me) : ""}.</p>`) +
     mine.map(r => { const tot = brought(r), n = r.lines.reduce((s, l) => s + haveOf(l), 0), q = n + shortOf(r);
-      return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Pickup ${pickupText(r) || r.event}${r.otherDay ? " · asked for another day" : ""} · today ${money(tot)}</small></h3>
+      return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Pickup ${pickupText(r) || r.event}${r.otherDay ? " · asked for another day" : r.moved ? " · moved by the player" : ""} · today ${money(tot)}</small></h3>
       ${r.contact === "none" ? '<p class="mute">Chose no messages. Not a priority.</p>' : r.contact ? `<p class="mute">Wants to talk on ${contactName(r.contact)}. They'll message you with their code.</p>` : ""}${r.note ? `<p class="pnote"><b>Player's notes:</b> ${esc(r.note)}</p>` : ""}
       <table><tbody>${r.lines.map((l, i) => { const c = cardOr(l.id); return `<tr><td style="width:92px">${l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">of ${l.qty}</td><td class="num">${lineNow(l, r.minPrice) == null ? "—" : money(lineNow(l, r.minPrice))}${l.firm ? '<br><span class="mute">firm</span>' : ""}</td></tr>`; }).join("")}</tbody></table>
       <label for="vn-${r.code}">Your note (the player sees this)</label><textarea class="vnote" id="vn-${r.code}" rows="2" maxlength="300" placeholder="Like “the foil is lightly played”">${esc(r.vendorNote || "")}</textarea>
@@ -156,7 +156,7 @@ function requests() {
 function sells() {
   const mine = d.sells.filter(r => r.vendorId === me.id && r.status === "open");
   $("#pane").innerHTML = mine.length ? mine.map(r => { const tot = r.lines.reduce((n, l) => n + (l.est || 0) * l.qty, 0);
-    return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Bringing them ${r.event} · your offer ${money(tot)}</small></h3>
+    return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Bringing them ${r.event}${r.moved ? " · moved by the player" : ""} · your offer ${money(tot)}</small></h3>
     <table><tbody>${r.lines.map(l => `<tr><td>${thumb(card(l.id))}</td><td>${esc(nameOf(l.id))}<br><span class="mute">${esc(l.why)}</span></td><td class="num">${l.qty} ×</td><td class="num">${l.est == null ? "—" : money(l.est)}</td></tr>`).join("")}</tbody></table>
     <p class="note">Prices were worked out when they sent this. Check condition and confirm the amount at the table.</p>
     <div class="acts"><button class="btn small" data-a="done">Bought</button><button class="btn ghost small" data-a="noshow">Didn't come</button><button class="btn ghost small" data-a="rejected">Reject</button></div></div>`; }).join("")
@@ -274,16 +274,37 @@ function parseCardList(text) {
 function drawShowcase() {
   const list = showcaseOf(me.id, stock).sort((a, b) => (cadOf(card(b.id), b.ver) || 0) - (cadOf(card(a.id), a.ver) || 0));
   $("#sc tbody").innerHTML = list.length ? list.map(x => { const c = card(x.id), m = cadOf(c, x.ver);
-    return `<tr data-id="${x.id}" data-v="${x.ver}"><td>${thumb(c)}</td><td>${esc(label(c))}<br><span class="mute">${esc(setLine(c))}</span></td><td>${VER[x.ver]}</td>
+    return `<tr data-id="${x.id}" data-v="${x.ver}"><td>${thumb(c)}</td><td>${esc(label(c))}<br><span class="mute">${esc(setLine(c))}</span></td><td>${VER[x.ver]}${x.out ? ' <span class="pill wait">Out</span>' : ""}</td>
       <td class="num">${m == null ? "—" : money(m)}</td>
       <td><input type="number" class="fp" min="0.01" step="0.01" inputmode="decimal" placeholder="Market" value="${x.price ?? ""}" style="width:110px" aria-label="Firm price for ${esc(label(c))}"></td>
       <td><button class="link" data-del aria-label="Remove">✕</button></td></tr>`; }).join("")
     : `<tr><td colspan="6" class="empty">No cards yet. Import a list or add single cards above.</td></tr>`;
   $("#sc tbody").onchange = e => { if (!e.target.classList.contains("fp")) return; const tr = e.target.closest("tr"), price = +e.target.value > 0 ? Math.round(+e.target.value * 100) / 100 : null;
-    const r = { vendorId: me.id, id: +tr.dataset.id, ver: tr.dataset.v, added: true, price };
+    const r = { vendorId: me.id, id: +tr.dataset.id, ver: tr.dataset.v, added: true, price, out: stock.some(x => x.id === +tr.dataset.id && x.ver === tr.dataset.v && x.out) };
     act(API.saveStock(r), () => { stock = stock.filter(x => !(x.id === r.id && x.ver === r.ver)).concat(r); }); };
   $("#sc tbody").onclick = e => { if (e.target.dataset.del == null) return; const tr = e.target.closest("tr"), r = { vendorId: me.id, id: +tr.dataset.id, ver: tr.dataset.v };
-    act(API.delStock(r), () => { stock = stock.filter(x => !(x.id === r.id && x.ver === r.ver)); drawShowcase(); }); };
+    const out = stock.some(x => x.id === r.id && x.ver === r.ver && x.out), left = { ...r, added: false, price: null, out }; // keep the "out" mark
+    act(out ? API.saveStock(left) : API.delStock(r), () => { stock = stock.filter(x => !(x.id === r.id && x.ver === r.ver)).concat(out ? left : []); drawShowcase(); }); };
+}
+/* ---- Out of stock: players are told, and can still ask ---- */
+async function outs() {
+  $("#pane").innerHTML = `<h2>Cards you're out of</h2><p class="note" style="max-width:60ch">Tick a card when you have no copies left. Players see that you're out before they send, but they can still request it, so you can see what to restock. Those cards start at 0 in the request, so raise the number if you restock. Your most requested cards are listed first.</p>
+    <div style="max-width:440px"><label for="add">Mark any other card</label><div class="drop"><input id="add" placeholder="Search a card you don't have" autocomplete="off" role="combobox" aria-expanded="false"><ul id="addList" role="listbox" hidden></ul></div></div>
+    <table id="ot" style="margin-top:18px;max-width:760px"><thead><tr><th>Out</th><th></th><th>Card</th><th class="num">Requested</th></tr></thead><tbody><tr><td colspan="4" class="empty">Loading…</td></tr></tbody></table>`;
+  try { stock = await API.stock(me.id); } catch (e) { $("#ot tbody").innerHTML = `<tr><td colspan="4" class="warn">${esc(oops(e))}</td></tr>`; return; }
+  if (tab !== "outs") return; // they moved to another tab while it loaded
+  const find = (id, ver) => stock.find(x => x.id === id && x.ver === ver);
+  // Showcase cards and firm prices share this list, so only the "out" mark changes; a row left with nothing on it is deleted.
+  const mark = (id, vers, out) => { const rs = vers.map(ver => ({ vendorId: me.id, id, ver, added: false, price: null, ...find(id, ver), out })), gone = rs.filter(r => !r.out && !r.added && r.price == null), keep = rs.filter(r => !gone.includes(r));
+    act(Promise.all([keep.length && API.saveStock(keep), ...gone.map(r => API.delStock(r))]), () => { stock = stock.filter(x => !(x.id === id && vers.includes(x.ver))).concat(keep); if (tab === "outs") draw(id + vers[0]); }); };
+  const draw = focus => { const n = {}; d.requests.forEach(r => r.lines.forEach(l => { if (!l.dropped && card(l.id)) n[l.id + l.ver] = (n[l.id + l.ver] || 0) + l.qty; }));
+    const rows = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k]) => k); stock.forEach(x => { if (x.out && card(x.id) && !rows.includes(x.id + x.ver)) rows.push(x.id + x.ver); });
+    $("#ot tbody").innerHTML = rows.map(k => { const id = +k.slice(0, -1), ver = k.slice(-1), c = card(id);
+      return `<tr><td><input type="checkbox" id="o${k}" value="${k}" ${find(id, ver)?.out ? "checked" : ""} style="width:20px;height:20px"></td><td>${thumb(c)}</td><td><label for="o${k}" style="all:unset;cursor:pointer">${esc(label(c))}<br><span class="mute">${VER[ver]} · ${esc(setLine(c))}</span></label></td><td class="num">${n[k] || 0}</td></tr>`; }).join("") || '<tr><td colspan="4" class="empty">Nothing here yet. Search above to mark a card.</td></tr>';
+    if (focus) $(`#ot [value="${focus}"]`)?.focus(); };
+  picker($("#add"), $("#addList"), c => mark(c.id, versionsOf(c).length ? versionsOf(c) : ["N"], true));
+  $("#ot tbody").onchange = e => mark(+e.target.value.slice(0, -1), [e.target.value.slice(-1)], e.target.checked);
+  draw();
 }
 /* ---- Buy rules: the community-made part ---- */
 const RAR = ["Common", "Uncommon", "Rare", "Epic", "Showcase", "Promo"];

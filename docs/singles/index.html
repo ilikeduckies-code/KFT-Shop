@@ -200,7 +200,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 </div></section>
 </main>
 <a class="mbar" id="mbar" href="#panel" hidden><span id="mbarN"></span><span>View request →</span></a>
-<script src="config.js?v=85536583"></script><script src="app.js?v=05d7cc81"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=58c6f8ef"></script>
 <script>
 chrome("index.html"); decode($(".hero h1"));
 // Easter egg: untick it and every card falls (bearing.js, loaded only then).
@@ -213,6 +213,7 @@ let results = [], shown = 0, setF = "";
 let shop = null, shopKeys = null, VENDORS = []; const STOCK = {};
 // Request lines the chosen vendor won't sell: a showcase-only vendor sells just the cards in their showcase.
 const vendorNow = () => VENDORS.find(v => v.id === $("#vendor").value);
+const isOut = (id, ver) => (STOCK[$("#vendor").value] || []).some(r => r.id === id && r.ver === ver && r.out); // the vendor marked it as out; players are told, and can still ask
 const notSold = () => { const v = vendorNow(); return v && v.showcaseOnly ? req.filter(r => !showcaseOf(v.id, STOCK[v.id]).some(x => x.id === r.id && x.ver === r.ver)) : []; };
 const firmOf = (c, v) => { const x = (STOCK[$("#vendor").value] || []).find(r => r.id === c.id && r.ver === v && r.price != null); return x ? x.price : null; };
 const minNow = () => (vendorNow() || {}).minPrice;
@@ -312,7 +313,7 @@ loadCards().then(() => {
     $("#fanTag").textContent = [three[1], three[0], three[2]].filter(Boolean).map(({ c, ver }) => `${c.n.split(",")[0]} ${money(cadOf(c, ver))}`).join(" · ");
   };
   const drawFan = vs => { if (stage.querySelector("img")) return;
-    const showable = v => showcaseOf(v.id, STOCK[v.id]).map(x => ({ c: card(x.id), ver: x.ver })).filter(x => x.c && x.c.img && !isLand(x.c) && cadOf(x.c, x.ver) != null).sort((a, b) => cadOf(b.c, b.ver) - cadOf(a.c, a.ver));
+    const showable = v => showcaseOf(v.id, STOCK[v.id]).filter(x => !x.out).map(x => ({ c: card(x.id), ver: x.ver })).filter(x => x.c && x.c.img && !isLand(x.c) && cadOf(x.c, x.ver) != null).sort((a, b) => cadOf(b.c, b.ver) - cadOf(a.c, a.ver));
     let list = vs.map(v => [v, showable(v)]).filter(([, own]) => own.length >= 3).sort((a, b) => b[1].length - a[1].length)
       .map(([v, own]) => ({ head: `Top cards in ${v.name}'s showcase`, v, three: [own[1], own[0], own[2]] }));
     if (!list.length) { const pick = DATA.cards.filter(c => c.img && c.r === "Showcase" && !/signature/i.test(c.v) && cadOf(c, "F") >= 5 && cadOf(c, "F") <= 60).sort((a, b) => cadOf(b, "F") - cadOf(a, "F"));
@@ -372,7 +373,7 @@ function more() {
   const next = results.slice(shown, shown + 48); shown += next.length;
   $("#grid").insertAdjacentHTML("beforeend", next.map(c => `<div class="card" data-id="${c.id}">${faceHTML(c)}
     <div class="nm" title="${esc(c.n)}">${esc(c.n)}</div>${c.v ? `<div class="meta" title="${esc(c.v)}">${esc(c.v)}</div>` : ""}<div class="meta" title="${esc(setLine(c))}">${esc(setLine(c))}</div>
-    <div class="vers">${versionsOf(c).filter(v => !shopKeys || shopKeys.has(c.id + v)).map(v => { const p = priceOf(c, v), f = firmOf(c, v) != null, m = !f && p !== cadOf(c, v); return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(f ? "Firm price set by the vendor" : m ? `This vendor's minimum price. ${priceMath(c, v)}` : priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}"><span class="mv">${VER[v]}${f ? " · firm" : m ? " · min" : ""}<b>${p == null ? "No price" : money(p)}</b></span></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
+    <div class="vers">${versionsOf(c).filter(v => !shopKeys || shopKeys.has(c.id + v)).map(v => { const p = priceOf(c, v), f = firmOf(c, v) != null, m = !f && p !== cadOf(c, v), out = isOut(c.id, v); return `<button type="button" data-v="${v}" ${p == null ? "disabled" : ""} title="${esc(out ? `${vendorNow().name} is out of this right now. Request it anyway to show them what to restock` : f ? "Firm price set by the vendor" : m ? `This vendor's minimum price. ${priceMath(c, v)}` : priceMath(c, v))}" class="${req.some(r => r.id === c.id && r.ver === v) ? "added" : ""}"><span class="mv">${VER[v]}${out ? " · out" : f ? " · firm" : m ? " · min" : ""}<b>${p == null ? "No price" : money(p)}</b></span></button>`; }).join("") || '<span class="meta">No market price yet</span>'}</div></div>`).join(""));
   const rest = results.length - shown; $("#more").hidden = !rest;
   $("#more").textContent = rest > 48 ? `Show 48 more · ${rest} left` : `Show the last ${rest}`;
 }
@@ -437,15 +438,15 @@ function draw() {
   if (!DATA) return;
   drawContact(vendorNow());
   if (req.length && $("#again")) { $("#again").remove(); $("#send").hidden = false; } // adding a card also starts a new request; the last code stays on screen
-  let tot = 0; const v = vendorNow(), off = notSold();
-  $("#vendorNote").hidden = !v; $("#vendorNote").classList.toggle("warn", !!off.length);
-  const count = rs => rs.reduce((n, r) => n + r.qty, 0), all = count(req), bad = count(off);
-  if (v && v.showcaseOnly) $("#vendorNote").innerHTML = (bad ? `<b class="off">${esc(v.name)} doesn't sell ${bad} of your ${all} card${all === 1 ? "" : "s"}.</b> ` : "") + `${esc(v.name)} only sells the cards in their showcase.`
-    + (bad ? ` Pick another vendor, or <button type="button" class="link" id="dropOff">remove what they don't sell</button>` : "");
-  else if (v) $("#vendorNote").innerHTML = `<b>This is a request, not a guarantee.</b> ${esc(v.name)} hasn't listed their full inventory here, so the cards you ask for may not be in stock.`;
+  let tot = 0; const v = vendorNow(), off = notSold(), gone = req.filter(r => !off.includes(r) && isOut(r.id, r.ver));
+  $("#vendorNote").hidden = !v; $("#vendorNote").classList.toggle("warn", !!(off.length || gone.length));
+  const count = rs => rs.reduce((n, r) => n + r.qty, 0), all = count(req), bad = count(off), out = count(gone);
+  if (v) $("#vendorNote").innerHTML = (bad ? `<b class="off">${esc(v.name)} doesn't sell ${bad} of your ${all} card${all === 1 ? "" : "s"}.</b> Pick another vendor, or <button type="button" class="link" id="dropOff">remove what they don't sell</button>. ` : "")
+    + (out ? `<b class="off">${esc(v.name)} is out of ${out < all ? `${out} of your ${all} cards` : all === 1 ? "this card" : "all your cards"} right now.</b> Request ${out === 1 ? "it" : "them"} anyway: your request shows ${esc(v.name)} what to restock, and more may come in before pickup.${out < all ? "" : " If not, there may be nothing to pick up."} ` : "")
+    + (v.showcaseOnly ? `${esc(v.name)} only sells the cards in their showcase.` : `<b>This is a request, not a guarantee.</b> ${esc(v.name)} hasn't listed their full inventory here, so the cards you ask for may not be in stock.`);
   if (v && v.reliable) $("#vendorNote").insertAdjacentHTML("afterbegin", reliableHTML(v));
-  $("#lines").innerHTML = req.length ? req.map((r, i) => { const c = card(r.id), p = priceOf(c, r.ver); tot += (p || 0) * r.qty;
-    return `<div class="line">${c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(c.n)}</b><small>${esc(c.v ? c.v + " · " : "")}${VER[r.ver]} · ${esc(c.s)} ${esc(c.no)}${off.includes(r) ? "<br><b class='off'>Not sold by this vendor</b>" : ""}</small>
+  $("#lines").innerHTML = req.length ? req.map((r, i) => { const c = card(r.id), p = priceOf(c, r.ver); tot += gone.includes(r) ? 0 : (p || 0) * r.qty;
+    return `<div class="line">${c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(c.n)}</b><small>${esc(c.v ? c.v + " · " : "")}${VER[r.ver]} · ${esc(c.s)} ${esc(c.no)}${off.includes(r) ? "<br><b class='off'>Not sold by this vendor</b>" : gone.includes(r) ? "<br><b class='off'>Out right now, not in the estimate</b>" : ""}</small>
       <span class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="One fewer">−</button><span class="num">${r.qty}</span><button type="button" data-i="${i}" data-d="1" aria-label="One more">+</button></span></div>
       <span class="r"><span class="num">${p == null ? "No price" : money(p * r.qty)}</span><button type="button" class="rmall" data-x="${i}" aria-label="Remove all ${esc(c.n)}">Remove</button></span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card, or ' + (FINE ? "flick one in here." : "hold one and flick it down.") + "</p>";
   $("#total").textContent = money(tot);

@@ -47,7 +47,7 @@ CREATE OR REPLACE FUNCTION public.place_order(p_kind text, p_vendor text, p_nick
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare c text; i int := 0; l jsonb; fp numeric; mp numeric; h json := current_setting('request.headers', true)::json; v_who text;
+declare c text; i int := 0; l jsonb; fp numeric; gone boolean; mp numeric; h json := current_setting('request.headers', true)::json; v_who text;
 begin
   if p_kind not in ('request','sell') then raise exception 'kind'; end if;
   if p_event < current_date or p_event > current_date + 60 then raise exception 'bad date'; end if;
@@ -89,11 +89,11 @@ begin
     -- Only sell offers can have a line without a card (the bulk pile). NaN prices fail the range too.
     if (p_kind = 'request' and l->>'id' is null) or (l->>'id')::int <= 0 or coalesce(l->>'ver', 'N') not in ('N', 'F')
        or (l->>'est')::numeric not between 0 and 99999999 then raise exception 'bad card line'; end if;
-    fp := null;
-    if p_kind = 'request' then select s.price into fp from vendor_stock s where s.vendor_id = p_vendor and s.card_id = (l->>'id')::int and s.ver = coalesce(l->>'ver', 'N'); end if;
-    insert into order_lines (code, n, card_id, ver, qty, est, why, name, firm) values (c, i, (l->>'id')::int, coalesce(l->>'ver', 'N'), (l->>'qty')::int,
+    fp := null; gone := null;
+    if p_kind = 'request' then select s.price, s.out into fp, gone from vendor_stock s where s.vendor_id = p_vendor and s.card_id = (l->>'id')::int and s.ver = coalesce(l->>'ver', 'N'); end if;
+    insert into order_lines (code, n, card_id, ver, qty, est, why, name, firm, have, bring) values (c, i, (l->>'id')::int, coalesce(l->>'ver', 'N'), (l->>'qty')::int,
       coalesce(fp, case when l->>'est' is not null then greatest((l->>'est')::numeric, mp) end), left(l->>'why', 200), -- greatest() skips a null minimum
-      left(regexp_replace(l->>'name', '[\r\n`*_~|<>@#]', '', 'g'), 80), fp is not null); -- plain text only: no Discord formatting or pings
+      left(regexp_replace(l->>'name', '[\r\n`*_~|<>@#]', '', 'g'), 80), fp is not null, case when gone then 0 end, gone is not true); -- a card the vendor marked out starts at 0. Name: plain text only: no Discord formatting or pings
   end loop;
   if nullif(trim(p_email), '') is not null then insert into order_contacts values (c, lower(trim(p_email))); end if;
   return c;
@@ -108,7 +108,7 @@ CREATE OR REPLACE FUNCTION public.get_order(p_code text)
  SET search_path TO 'public'
 AS $function$
   select jsonb_build_object('code', o.code, 'kind', o.kind, 'vendorId', o.vendor_id, 'vendor', v.name, 'nickname', o.nickname, 'event', o.event_date,
-    'otherDay', o.other_day, 'time', o.pickup_time, 'status', o.status, 'confirm', o.confirm, 'askedAt', o.asked_at, 'repliedAt', o.replied_at, 'contact', o.contact, 'socials', v.socials, 'minPrice', o.min_price, 'reliable', v.reliable, 'away', o.event_date = any(v.away), 'note', o.note, 'vendorNote', o.vendor_note,
+    'otherDay', o.other_day, 'time', o.pickup_time, 'status', o.status, 'confirm', o.confirm, 'askedAt', o.asked_at, 'repliedAt', o.replied_at, 'contact', o.contact, 'socials', v.socials, 'minPrice', o.min_price, 'reliable', v.reliable, 'away', o.event_date = any(v.away), 'awayDays', v.away, 'moved', o.moved, 'note', o.note, 'vendorNote', o.vendor_note,
     'hasEmail', exists (select 1 from order_contacts k where k.code = o.code),
     'lines', (select jsonb_agg(jsonb_build_object('n', l.n, 'id', l.card_id, 'ver', l.ver, 'qty', l.qty, 'est', l.est, 'why', l.why, 'bring', l.bring,
                 'have', line_have(l), 'set', l.have is not null or not l.bring, 'dropped', l.dropped, 'name', l.name, 'firm', l.firm) order by l.n) from order_lines l where l.code = o.code))
@@ -127,7 +127,7 @@ declare
 begin
   select * into o from orders where code = p_code;
   select name into vname from vendors where id = o.vendor_id;
-  select coalesce(sum(qty), 0), coalesce(sum(est * qty), 0), count(*) into cards, total, lines from order_lines where code = p_code;
+  select coalesce(sum(qty), 0), coalesce(sum(est * line_have(l)), 0), count(*) into cards, total, lines from order_lines l where code = p_code;
   head := case o.kind when 'request' then 'New card request' else 'New sell offer' end || ' for ' || coalesce(vname, o.vendor_id); -- never the code: whoever has it can open, change or cancel the request
   body := format(E'%s · %s card%s · %s %s\nPickup %s%s\n',
     regexp_replace(o.nickname, '[`*_~|<>@#]', '', 'g'), cards, case when cards = 1 then '' else 's' end,
@@ -140,6 +140,7 @@ begin
   for r in select * from order_lines where code = p_code order by n loop
     line := E'\n• ' || r.qty || 'x ' || coalesce(nullif(r.name, ''), case when r.card_id is null then 'Bulk cards' else 'Card #' || r.card_id end)
       || case r.ver when 'F' then ' (Foil)' else '' end || coalesce(' · ' || to_char(r.est * r.qty, 'FM$999,990.00'), '')
+      || case when r.have = 0 then ' · you marked this out' else '' end
       -- the rule that priced it; sent by the player's browser, so plain text only: no Discord formatting or pings
       || case when o.kind = 'sell' then coalesce(' · ' || nullif(left(regexp_replace(r.why, '[\r\n`*_~|<>@#]', '', 'g'), 80), ''), '') else '' end;
     exit when length(head) + length(body) + length(line) > room;
