@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@900&text=%E9%BB%84%E9%A3%9E%E9%B8%BF&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=8c7a92d5">
+<link rel="stylesheet" href="app.css?v=0cf36810">
 <style>
 .hero{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center;min-height:min(92vh - 64px,880px);padding-block:40px 70px} /* full width like the other sections; the height and .stage caps keep it a sensible size on very wide screens */
 /* 黄飞鸿 (Wong Fei-hung) printed as a dot screen behind the hero, under the tossed cards; the last one tucks behind the card fan */
@@ -200,13 +200,12 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 </div></section>
 </main>
 <a class="mbar" id="mbar" href="#panel" hidden><span id="mbarN"></span><span>View request →</span></a>
-<script src="config.js?v=85536583"></script><script src="app.js?v=58c6f8ef"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=79a4583f"></script>
 <script>
 chrome("index.html"); decode($(".hero h1"));
 // Easter egg: untick it and every card falls (bearing.js, loaded only then).
 $("footer").insertAdjacentHTML("beforeend", '<div class="wrap bearing"><label><input type="checkbox" id="bearing" checked autocomplete="off">Load-bearing checkbox</label></div>');
 $("#bearing").onchange = e => { const box = e.target; import("./bearing.js?v=a9b2fe2e").then(m => box.checked ? m.lift() : m.drop(box)).catch(() => { box.checked = true; }); };
-const CART = "kftSingles.cart";
 let req = JSON.parse(localStorage.getItem(CART) || "[]"); // [{id, ver, qty}]
 let results = [], shown = 0, setF = "";
 // Vendor showcases: shop = the vendor whose tab is open (null = all of Riftbound). STOCK holds each vendor's added cards and firm prices.
@@ -355,6 +354,7 @@ loadCards().then(() => {
     const go = new URLSearchParams(location.search), to = go.get("showcase") || go.get("vendor"); // from a button on the Vendors page
     if (vs.some(v => v.id === to)) { $("#vendor").value = to; const b = go.has("showcase") && $$(".tab", $("#shops")).find(b => b.dataset.v === to);
       if (b) { b.click(); $("#shops").scrollLeft = b.offsetLeft - $("#shops").offsetLeft; } } // on a phone the tab can sit off to the right
+    if (go.has("missing") && req.length) askAgain(go.get("missing"));
     run(); }).catch(e => { drawFan([]); $("#sendMsg").textContent = oops(e); });
   setPickup();
 }).catch(e => { $("#grid").innerHTML = `<p class="warn">Card list didn't load. Refresh to try again.</p>`; console.error(e); });
@@ -434,6 +434,16 @@ function drawContact(v) {
     .map(([k, t]) => `<label class="chk"><input type="radio" name="contact" value="${k}" required ${k === was ? "checked" : ""}> ${t}</label>`).join("")
     + `<p class="note">You message them with your code after you send, and they can ask you questions there. <b>Requests with no messages aren't prioritized.</b></p>`;
 }
+// From "Request the missing cards" on a request page: pick another vendor who lists the most of them, or the same one if nobody does.
+function askAgain(from) {
+  const has = v => req.filter(r => { const s = (STOCK[v.id] || []).find(x => x.id === r.id && x.ver === r.ver); return !(s && s.out) && (!v.showcaseOnly || s && s.added); }).reduce((n, r) => n + r.qty, 0);
+  const all = req.reduce((n, r) => n + r.qty, 0), old = VENDORS.find(v => v.id === from), [best, n] = VENDORS.filter(v => v !== old).map(v => [v, has(v)]).sort((a, b) => b[1] - a[1])[0] || [null, 0], to = n ? best : old;
+  if (!to) return;
+  $("#vendor").value = to.id;
+  $("#vendorNote").insertAdjacentHTML("beforebegin", `<p class="note" id="askNote"><b>${n ? `${esc(to.name)} ${to.showcaseOnly ? "lists" : "may have"} ${n === all ? all === 1 ? "this card" : `all ${all} cards` : `${n} of these ${all} cards`}.</b>` : `No other vendor lists ${all === 1 ? "this card" : "these cards"} right now.</b> You can ask ${esc(to.name)} again. Pick a later night, so there's time for more to come in.`}</p>`);
+  $("#vendor").addEventListener("change", () => $("#askNote")?.remove(), { once: true });
+  setPickup(); $("#panel").scrollIntoView({ block: "start" });
+}
 function draw() {
   if (!DATA) return;
   drawContact(vendorNow());
@@ -481,9 +491,10 @@ $("#send").onsubmit = async e => {
   try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, otherDay: $("#otherDay").checked, time: $("#ptime").value, contact, note: $("#note").value.trim(),
     lines: req.map(r => ({ ...r, est: priceOf(card(r.id), r.ver), name: label(card(r.id)) })) }); }
   catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
+  const sent = { kind: "request", vendor: v.name, event: $("#event").value, otherDay: $("#otherDay").checked, time: $("#ptime").value }; $("#askNote")?.remove();
   btn.disabled = false; $("#note").value = ""; req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added"));
   if ($("#sent")) $("#sent").remove();
-  $("#send").insertAdjacentHTML("beforebegin", `<div class="ok" id="sent"><div class="eye">Request sent</div><div class="code">${code}</div>${contactHTML(code, "request", v, contact)}${keepCodeHTML(code, "request")}<button type="button" class="btn" id="again" style="width:100%;margin-top:14px">Make a new request</button></div>`);
+  $("#send").insertAdjacentHTML("beforebegin", `<div class="ok" id="sent"><div class="eye">Request sent</div><div class="code">${code}</div>${contactHTML(code, "request", v, contact)}${calHTML(sent)}${keepCodeHTML(code, "request")}<button type="button" class="btn" id="again" style="width:100%;margin-top:14px">Make a new request</button></div>`);
   $("#sendMsg").textContent = ""; $("#send").hidden = true;
   $("#again").onclick = () => { $("#sent").remove(); $("#send").hidden = false; $("#find").scrollIntoView({ behavior: CALM ? "auto" : "smooth" }); };
 };

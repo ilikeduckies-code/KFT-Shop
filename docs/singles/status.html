@@ -4,10 +4,10 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=8c7a92d5">
+<link rel="stylesheet" href="app.css?v=0cf36810">
 <style>.st{max-width:760px;padding:56px 28px 90px}.pre{white-space:pre-line;overflow-wrap:anywhere}.no{text-decoration:line-through;color:var(--mute)}.line .why{display:inline-block}</style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap st" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=58c6f8ef"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=79a4583f"></script>
 <script>
 chrome("status.html");
 const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
@@ -32,6 +32,8 @@ async function show() {
     const why = l.dropped ? "You removed this" : h === 0 ? it.confirm || !open ? `${vn} doesn't have this one` : `${vn} is out of this right now` : h < l.qty ? `${vn} has ${h} of ${l.qty}` : "";
     return `<div class="line">${c && c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div class="${l.dropped || h === 0 ? "no" : ""}"><b>${esc(c ? label(c) : "Bulk cards")}</b><small>${c ? VER[l.ver] + " · " + c.s + " " + c.no : "Each under $1"} · ${l.qty}×</small>${why ? `<small class="why"><b>${why}</b></small>` : ""}${r && l.est != null && now != null && now !== l.est ? `<small>Was ${money(l.est)} when you sent it</small>` : ""}</div><span class="r">${now == null ? "—" : money(now * h)}</span>${r && open && !l.dropped && it.lines.filter(x => !x.dropped).length > 1 ? `<button class="rm" data-n="${l.n}">Remove</button>` : ""}</div>`; }).join("");
   // The vendor confirmed what they have: confirm, trim or cancel. No reply by pickup counts as yes.
+  // Cards the vendor is short of go in a new request.
+  const miss = r && ["open", "unfilled", "done"].includes(it.status) ? it.lines.filter(l => !l.dropped && card(l.id) && l.qty > haveOf(l)).map(l => ({ id: l.id, ver: l.ver, qty: l.qty - haveOf(l) })) : [], nMiss = miss.reduce((n, l) => n + l.qty, 0);
   const away = open && it.away, canMove = open && (it.moved || 0) < 3 && it.event >= calgaryDay();
   const ask = away ? `<div class="ask"><h2>${vn} can't make it that day</h2><p>You were set for ${pickupText(it) || nightText(it.event)}, so please don't come in for it.</p><p class="note">${canMove ? "Pick another night below, or cancel." : "Message them to agree on another day, or cancel."}</p></div>`
     : r && open && it.confirm === "asked" ? `<div class="ask"><h2>${got === asked ? "Your cards are ready to confirm" : "Still picking up?"}</h2>
@@ -45,20 +47,24 @@ async function show() {
     + (open ? `<label for="note">${it.note ? "Add another note" : "Add a note"} for ${vn}</label><textarea id="note" rows="2" maxlength="300" placeholder="Like “played condition is fine”"></textarea><div class="askrow"><button class="btn ghost small" id="saveNote">Add note</button><span class="note" id="noteMsg" role="status"></span></div>` : "");
   $("#app").innerHTML = `<div class="eye">${r ? "Card request" : "Selling to a vendor"} · ${esc(it.vendor || "")}</div>${reliableHTML(it)}<h1>${esc(it.code)}</h1>
     <p class="lead">${state}. ${open && !away ? `Pickup ${pickupText(it) || nightText(it.event)} at Kung Fu Tea Huntington.` : ""}</p>
-    ${it.status === "unfilled" ? `<div class="ask"><h2>Nothing to pick up</h2><p>${vn} doesn't have any of these cards right now, so this request is closed. You don't need to come in for it.</p><p class="note">Try again later, or join the Discord below to hear when cards come in.</p></div>` : ""}
+    ${it.status === "unfilled" ? `<div class="ask"><h2>Nothing to pick up</h2><p>${vn} doesn't have any of these cards right now, so this request is closed. You don't need to come in for it.</p><p class="note">You can ask again below, or join the Discord to hear when cards come in.</p></div>` : ""}
     ${it.status === "rejected" ? `<div class="ask"><h2>Offer not accepted</h2><p>${vn} isn't buying these cards, so this offer is closed. If you haven't come in yet, you don't need to bring them.</p><p class="note">You can still offer them to another vendor on the <a href="sell.html">sell page</a>.</p></div>` : ""}
     ${ask}<div style="margin-top:24px">${rows}</div>
     <div class="total"><span>${r ? "Estimate today" : "Their offer"}</span><span>${money(tot)}</span></div>
     <p class="note">${r ? `Market prices update daily until pickup; firm prices set by the vendor don't change.${it.minPrice ? ` ${vn}'s minimum is ${money(it.minPrice)} a card.` : ""} The vendor sets the final price at the table.` : "Worked out from the vendor's rules when you sent it. They confirm the amount after checking condition."} <a href="pricing.html">How prices work</a></p>
+    ${miss.length ? `<div class="askrow"><button class="btn small" id="missing">Request the ${nMiss === 1 ? "missing card" : `${nMiss} missing cards`}</button></div><p class="note">Starts a new request, with another vendor if one lists ${nMiss === 1 ? "it" : "them"}. You choose before anything is sent.</p>` : ""}
     ${notes}
     ${canMove ? `<form id="mv"><label for="event">${away ? "Move to another night" : "Can't make it? Move to another night"}</label><div class="askrow"><select id="event" required style="flex:1 1 280px"></select><button class="btn ghost small">Move</button></div><p class="note" id="eventNote" role="status"></p></form>`
       : open && it.moved >= 3 ? `<p class="note">You've moved this 3 times, so it can't move again.</p>` : ""}
-    ${it.status === "open" ? `<div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap"><button class="btn ghost" id="cancel">Cancel</button>${it.hasEmail ? '<button class="btn ghost" id="forget">Delete my email now</button>' : ""}</div>${contactHTML(it.code, it.kind, { name: it.vendor || "the vendor", socials: it.socials }, it.contact)}${keepCodeHTML(it.code, it.kind)}` : discordHTML()}`;
+    ${it.status === "open" ? `<div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap"><button class="btn ghost" id="cancel">Cancel</button>${it.hasEmail ? '<button class="btn ghost" id="forget">Delete my email now</button>' : ""}</div>${contactHTML(it.code, it.kind, { name: it.vendor || "the vendor", socials: it.socials }, it.contact)}${away || r && !got || it.event < calgaryDay() ? "" : calHTML(it)}${keepCodeHTML(it.code, it.kind)}` : discordHTML()}`;
+  const ms = $("#missing"); if (ms) ms.onclick = () => { let cart = []; try { cart = JSON.parse(localStorage.getItem(CART) || "[]"); } catch (e) {}
+    miss.forEach(l => { const at = cart.find(x => x.id === l.id && x.ver === l.ver); at ? at.qty = Math.max(at.qty, l.qty) : cart.unshift(l); }); // max: tapping twice doesn't double them
+    localStorage.setItem(CART, JSON.stringify(cart)); location.href = "index.html?missing=" + encodeURIComponent(it.vendorId); };
   const cx = $("#cancel"); if (cx) cx.onclick = () => { if (!confirm("Cancel this? The vendor won't bring anything.")) return; API.cancel(it.code).then(show, e => alert(oops(e))); };
   const mv = $("#mv"); if (mv) { fillNights({ name: it.vendor || "The vendor", away: it.awayDays || [] }, nextEvents(5).filter(e => e.iso !== it.event));
     $("#event").insertAdjacentHTML("afterbegin", '<option value="">Pick a night</option>'); $("#event").value = ""; // so one tap can't move it by accident
     mv.onsubmit = e => { e.preventDefault(); const b = $("button", mv), to = $("#event").value; b.disabled = true;
-      API.move(it.code, to).then(show).then(() => $("#eventNote") && ($("#eventNote").textContent = `Moved to ${fmtDate(dayOf(to))}.${r ? ` ${it.vendor || "The vendor"} will confirm your cards again.` : ""}`), e => { $("#eventNote").textContent = oops(e); b.disabled = false; }); }; }
+      API.move(it.code, to).then(show).then(() => $("#eventNote") && ($("#eventNote").textContent = `Moved to ${fmtDate(dayOf(to))}.${r ? ` ${it.vendor || "The vendor"} will confirm your cards again.` : ""} If it's in your calendar, add it again below and delete the old one.`), e => { $("#eventNote").textContent = oops(e); b.disabled = false; }); }; }
   const sn = $("#saveNote"); if (sn) sn.onclick = () => { if (!$("#note").value.trim()) return; sn.disabled = true; $("#noteMsg").textContent = "Saving…";
     API.addNote(it.code, $("#note").value).then(show).then(() => $("#noteMsg").textContent = `Added. ${it.vendor || "The vendor"} sees it on their page.`, e => { $("#noteMsg").textContent = oops(e); sn.disabled = false; }); };
   const y = $("#yes"); if (y) y.onclick = () => API.confirmPickup(it.code).then(show, e => alert(oops(e)));

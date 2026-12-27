@@ -65,6 +65,22 @@ function keepCodeHTML(code, kind) {
     <p class="keeplink"><a href="status.html?code=${code}">${url.replace(/^https?:\/\//, "")}</a> <button type="button" class="btn ghost small" data-copy="${url}">Copy link</button></p>
     ${kind === "request" ? `<p><b>Check back the day before pickup.</b><br>Once the vendor confirms how many cards they have, your request page shows it. Confirm pickup there, or remove cards or cancel.</p>` : ""}</div>`;
 }
+// Calendar buttons, since the site sends no reminders. Times have no zone on purpose: 6:30 p.m. stays 6:30 p.m. on any phone. The code stays out, as calendars get shared.
+function calLinks(o) {
+  const e = EVENTS.find(e => e.iso === o.event), m = /^(\d+):(\d\d) ([ap])/.exec(e ? e.time : ""), t = o.otherDay && o.time ? o.time : m ? String(m[1] % 12 + (m[3] === "p" ? 12 : 0)).padStart(2, "0") + ":" + m[2] : null;
+  const day = o.event.replace(/-/g, ""), next = calgaryDay(new Date(o.event + "T18:00Z"), 1).replace(/-/g, ""), hm = t && t.replace(":", "");
+  const from = t ? `${day}T${hm}00` : day, to = t ? `${day}T${String(+hm.slice(0, 2) + 1).padStart(2, "0")}${hm.slice(2)}00` : next; // no time known: an all-day entry
+  const who = o.vendor || "the vendor", title = o.kind === "sell" ? `Sell Riftbound cards to ${who}` : `Pick up Riftbound cards from ${who}`, link = "https://shop.kungfuteacalgary.ca/singles/status.html";
+  const text = `Check your request the day before: ${link}`, ics = s => s.replace(/[\r\n]+/g, " ").replace(/[\\;,]/g, "\\$&"), T = t ? "" : ";VALUE=DATE";
+  return { google: "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: title, dates: `${from}/${to}`, location: PLACE, details: text }),
+    ics: ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//KFTCG Singles//EN", "BEGIN:VEVENT", `UID:${Math.random().toString(36).slice(2)}@kftcg-singles`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`,
+      `DTSTART${T}:${from}`, `DTEND${T}:${to}`, `SUMMARY:${ics(title)}`, `LOCATION:${ics(PLACE)}`, `DESCRIPTION:${ics(text)}`, "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${ics(title)}`, "TRIGGER:-P1D", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n") };
+}
+function calHTML(o) {
+  const c = calLinks(o);
+  return `<div class="keep"><b>Add it to your calendar</b><p>We don't send reminders, so this saves the night for you.</p>
+    <div class="askrow"><a class="btn ghost small" href="${esc(c.google)}" target="_blank" rel="noopener">Google Calendar</a><a class="btn ghost small" href="data:text/calendar;charset=utf-8,${encodeURIComponent(c.ics)}" download="kftcg-singles-pickup.ics">Apple or Outlook</a></div></div>`;
+}
 const discordHTML = () => `<p class="dnote">Want to hear what's in stock and when vendors are coming? <a href="${DISCORD}" target="_blank" rel="noopener">Join the KFT Discord</a>.</p>`;
 // Ways to talk to a vendor: the KFT Discord, plus the vendor's own socials that take messages. Keys match orders.contact (singles/contact.sql).
 const contactsOf = v => [["discord", "Discord", DISCORD], ...SOCIALS.filter(([k]) => ["instagram", "facebook", "x", "tiktok"].includes(k) && SOCIAL_OK.test((v.socials || {})[k] || "")).map(([k, t]) => [k, t, v.socials[k]])];
@@ -332,7 +348,7 @@ const SUPA = (() => {
   };
 })();
 const API = LIVE ? SUPA : DEMO;
-const MINE = "kftSingles.mine";
+const MINE = "kftSingles.mine", CART = "kftSingles.cart";
 const myCodes = () => { try { return JSON.parse(localStorage.getItem(MINE)) || []; } catch (e) { return []; } };
 const rememberCode = c => { try { localStorage.setItem(MINE, JSON.stringify([c, ...myCodes().filter(x => x !== c)].slice(0, 20))); } catch (e) {} };
 // Reliable vendors first; showcase-only vendors last, so the default vendor takes any card.
@@ -520,6 +536,9 @@ document.addEventListener("pointerout", e => { const s = sealHost(e); if (s && !
 function selfCheck() {
   { const t = new Date("2026-12-22T18:00Z"), keep = EVENTS; EVENTS = ["2026-12-22", "2026-12-25", "2026-12-29", "2027-01-05", "2027-03-30"].map(iso => ({ iso, time: "6:30 p.m." }));
     console.assert(nextEvents(4, t).map(e => e.iso).join() === "2026-12-29,2027-01-05" && calgaryDay(new Date("2026-12-23T05:59Z")) === "2026-12-22" && !pickupDays(14, t).some(p => NO_PICKUP.includes(p.iso)), "pickup lists: not today, not closed dates, not past 60 days"); EVENTS = keep; }
+  { const keep = EVENTS; EVENTS = [{ iso: "2026-12-31", time: "6:30 p.m." }, { iso: "2027-01-24", time: "12:00 p.m." }]; const at = o => /DTSTART(.*)\r\nDTEND(.*)\r/.exec(calLinks({ kind: "request", ...o }).ics).slice(1).join();
+    console.assert(at({ event: "2026-12-31" }) === ":20261231T183000,:20261231T193000" && at({ event: "2027-01-24" }) === ":20270124T120000,:20270124T130000" && at({ event: "2026-12-30", otherDay: true, time: "20:00" }) === ":20261230T200000,:20261230T210000"
+      && at({ event: "2027-02-28" }) === ";VALUE=DATE:20270228,;VALUE=DATE:20270301", "calendar times"); EVENTS = keep; }
   const fake = { id: 1, s: "RAD", r: "Rare", usd: { N: 10 } }, cheap = { id: 2, s: "OGN", r: "Common", usd: { N: 0.1 } };
   const keep = DATA; DATA = { rate: { usdcad: 1.5 }, cards: [] };
   try {

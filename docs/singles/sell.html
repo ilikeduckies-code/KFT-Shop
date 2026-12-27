@@ -5,7 +5,7 @@
 <link rel="canonical" href="https://shop.kungfuteacalgary.ca/singles/sell.html"><meta property="og:type" content="website"><meta property="og:title" content="Sell Riftbound Cards in Calgary · Local Vendor Buy Prices | KFTCG Singles"><meta property="og:description" content="See what local Calgary vendors pay for Riftbound cards, including bulk, and sell them at game night at Kung Fu Tea Huntington."><meta property="og:url" content="https://shop.kungfuteacalgary.ca/singles/sell.html">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=8c7a92d5">
+<link rel="stylesheet" href="app.css?v=0cf36810">
 <style>
 .head{padding-block:64px 44px}
 .vendors{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
@@ -62,7 +62,7 @@
 </div></section>
 <section class="cream wants" id="buylist"><div class="wrap"><div class="eye">On their buy list</div><h2 id="wantsH">Cards this vendor wants</h2><div class="grid" id="wants"></div></div></section>
 </main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=58c6f8ef"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=79a4583f"></script>
 <script>
 chrome("sell.html");
 const d = { vendors: [] };
@@ -139,6 +139,6 @@ $("#send").onsubmit = async e => {
     lines: offers(vendor, lines).map(l => ({ id: l.c === "bulk" ? "bulk" : l.c.id, ver: l.ver, qty: l.qty, est: l.each, why: l.why, name: l.c === "bulk" ? "Bulk cards" : label(l.c) })) }); }
   catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
   btn.disabled = false; $("#sendMsg").textContent = ""; lines = []; draw();
-  $("#send").insertAdjacentHTML("beforebegin", `<div class="ok"><div class="eye">Sent to ${esc(vendor.name)}</div><div class="code">${code}</div><p>Bring the cards to game night.</p>${contactHTML(code, "sell", vendor)}${keepCodeHTML(code, "sell")}</div>`);
+  $("#send").insertAdjacentHTML("beforebegin", `<div class="ok"><div class="eye">Sent to ${esc(vendor.name)}</div><div class="code">${code}</div><p>Bring the cards to game night.</p>${contactHTML(code, "sell", vendor)}${calHTML({ kind: "sell", vendor: vendor.name, event: $("#event").value })}${keepCodeHTML(code, "sell")}</div>`);
 };
 </script></body></html>
