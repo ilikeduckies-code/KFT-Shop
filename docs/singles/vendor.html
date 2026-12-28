@@ -45,13 +45,14 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 .multi input{width:auto}
 .order button{display:block;width:30px;height:28px;border:1px solid var(--g3);background:var(--paper);cursor:pointer;margin-bottom:4px}
 .pull td{font-size:14px}
+.everyone{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:20px 28px;margin:14px 0 18px}.everyone h4{margin:0 0 8px}.box .vs-facts dd{overflow-wrap:anywhere;min-width:0}
 @media (max-width:700px){.rule{grid-template-columns:1fr}}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=25de782e"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=7a35cbec"></script>
 <script>
 chrome("vendor.html");
-let d = { requests: [], sells: [] }, me = null, tab = "requests", sel = new Set();
+let d = { requests: [], sells: [] }, me = null, admin = null, tab = "requests", sel = new Set();
 const flash = t => { const s = $("#saved"); if (s) s.textContent = t; };
 // Settings, buy list and rules save together, half a second after the last change.
 const notifyText = v => [].concat(v.notify || []).map(k => k === "email" ? "an email" : "a Discord message").join(" and ");
@@ -87,7 +88,9 @@ async function start() {
     me = await API.me();
     if (!me) return signIn();
     if (me.notVendor) { $("#app").innerHTML = `<div class="signin"><h1>Not a vendor yet</h1><p class="lead" style="font-size:17px">${esc(me.notVendor)} isn't linked to a vendor. Email <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a>.</p><button class="btn ghost" id="out">Sign out</button></div>`; $("#out").onclick = () => API.signOut().then(signIn); return; }
-    const [, all] = await Promise.all([loadCards(), API.myOrders(me.id)]);
+    // A failed admin check only hides the owner's tab, never the vendor's own page.
+    const [, all, everyone] = await Promise.all([loadCards(), API.myOrders(me.id), API.adminVendors().catch(e => (console.error(e), null))]);
+    admin = everyone;
     d.requests = all.filter(o => o.kind === "request"); d.sells = all.filter(o => o.kind === "sell");
     render();
   } catch (e) { $("#app").innerHTML = `<p class="warn">${esc(oops(e))}</p>`; }
@@ -97,10 +100,10 @@ function render() {
   const openR = d.requests.filter(r => r.vendorId === me.id && r.status === "open").length, openS = d.sells.filter(r => r.vendorId === me.id && r.status === "open").length;
   $("#app").innerHTML = `<div class="head"><div><div class="eye">Vendor · ${esc(me.name)}</div><h1 style="margin-bottom:0">Your table</h1>${reliableHTML(me)}</div>
     <div><span class="saved" id="saved" role="status"></span> <button class="btn ghost small" id="out">Sign out</button></div></div>
-    <div class="tabs" role="tablist">${TABS.map(([k, t]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${k === tab}">${t}${k === "requests" && openR ? ` (${openR})` : ""}${k === "sells" && openS ? ` (${openS})` : ""}</button>`).join("")}</div><div id="pane" style="padding-bottom:80px"></div>`;
-  $("#out").onclick = () => API.signOut().then(signIn);
+    <div class="tabs" role="tablist">${(admin ? [["everyone", "All vendors"]] : []).concat(TABS).map(([k, t]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${k === tab}">${t}${k === "requests" && openR ? ` (${openR})` : ""}${k === "sells" && openS ? ` (${openS})` : ""}</button>`).join("")}</div><div id="pane" style="padding-bottom:80px"></div>`;
+  $("#out").onclick = () => API.signOut().then(() => { admin = null; tab = "requests"; signIn(); });
   $(".tabs").onclick = e => { const b = e.target.closest(".tab"); if (b) { tab = b.dataset.t; sel.clear(); render(); } };
-  ({ requests, sells, nights, showcase, outs, buylist, rules, terms, history })[tab]();
+  ({ requests, sells, nights, showcase, outs, buylist, rules, terms, history, everyone })[tab]();
 }
 const thumb = c => c && c.img ? `<img class="thumb" src="${imgOf(c, 80)}" alt="">` : '<span class="thumb"></span>';
 // A request can name a card that isn't in the card data: show its number instead of breaking the page.
@@ -388,6 +391,19 @@ function history() {
   $("#pane").innerHTML = `<p class="lead" style="font-size:17px">Estimated values when each one was sent. Your final prices at the table aren't recorded here.</p>
     <p style="margin:14px 0">Sold ${money(sum("Sold"))} · Bought ${money(sum("Bought"))}</p>
     <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Est. value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player", unfilled: "None in stock", rejected: "Rejected" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
+}
+/* ---- All vendors: read only, for the site owner ---- */
+function everyone() {
+  const day = t => t ? new Date(t).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" }) : "Never";
+  const nights = a => a.filter(x => x >= calgaryDay()).sort().map(x => fmtDate(new Date(x + "T12:00"))).join("; ") || "None";
+  const tally = o => [["open", "open"], ["done", "completed"], ["noshow", "no-show"], ["cancelled", "cancelled"], ["unfilled", "none in stock"], ["rejected", "rejected"]].filter(([k]) => o[k]).map(([k, t]) => `${o[k]} ${t}`).join(", ") || "None yet";
+  const alerts = v => ![].concat(v.notify || []).includes("discord") ? "Off" : v.discord_set ? "On" : "On, but no Discord channel is connected";
+  const facts = rows => `<dl class="vs-facts">${rows.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x || "Not set")}</dd>`).join("")}</dl>`;
+  $("#pane").innerHTML = `<p class="note" style="margin-bottom:16px">Only you can see this tab. It's as of when you opened the page.</p>` + admin.map(v => `<section class="box"><h3><span>${esc(v.name)}</span><small>${[v.reliable && "Reliable", v.buying && "Buying", v.showcase_only && "Showcase cards only", !v.active && "Hidden from the site"].filter(Boolean).join(" · ")}</small></h3>
+    <div class="everyone"><div><h4>Contact</h4>${facts([["Sign-in", v.signins.map(s => s.email).join(", ")], ["Last sign-in", v.signins.map(s => day(s.last)).join(", ")], ["Alert email", v.notify_email], ["Discord alerts", alerts(v)], ["Added", day(v.created_at)]])}${socialsHTML({ socials: v.socials })}</div>
+    <div><h4>Activity</h4>${facts([["Requests", tally(v.requests)], ["Last request", day(v.last_request)], ["Sold", money(+v.sold)], ["Buy offers", tally(v.sells)], ["Nights away", nights(v.away || [])], ["Sales sheet", v.sheet_set ? "Connected" : "Not connected"]])}</div>
+    <div><h4>Selling and buying</h4>${facts([["Minimum", v.min_price ? money(+v.min_price) + " a card" : "None"], ["Showcase", v.showcase + " cards"], ["Out of stock", v.outs + " cards"], ["Buy list", v.buy_list + " cards"], ["Buy rules", v.rules + " on"], ["Pays", v.terms_pays], ["Condition", v.terms_condition]])}</div></div>
+    ${facts([["About", v.blurb], ["Terms", v.terms_text]])}</section>`).join("") + `<p class="note">Sold is what players paid, or the estimate when the vendor didn't enter an amount.</p>`;
 }
 start();
 </script></body></html>

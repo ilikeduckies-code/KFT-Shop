@@ -264,6 +264,9 @@ const DEMO = (() => {
     async me() { const v = get().vendors.find(v => v.id === sessionStorage.getItem(SESS)); return v ? { away: [], ...v } : null; },
     previewSignIn(id) { sessionStorage.setItem(SESS, id); },
     async signOut() { sessionStorage.removeItem(SESS); },
+    async adminVendors() { const d = get(), count = (id, kind) => d.orders.filter(o => o.vendorId === id && o.kind === kind).reduce((n, o) => ({ ...n, [o.status]: (n[o.status] || 0) + 1 }), {});
+      return sessionStorage.getItem(SESS) ? d.vendors.map(v => ({ id: v.id, name: v.name, blurb: v.blurb, active: true, buying: v.buying, showcase_only: v.showcaseOnly, min_price: v.minPrice, reliable: v.reliable, away: v.away || [], socials: v.socials, notify: v.notify, terms_text: v.terms.text, terms_pays: v.terms.pays, terms_condition: v.terms.condition,
+        discord_set: true, sheet_set: false, signins: [{ email: "vendor@example.com", last: null }], showcase: 0, outs: 0, buy_list: v.buyList.items.length, rules: v.rules.length, created_at: "2026-12-17T12:00:00Z", last_request: null, requests: count(v.id, "request"), sells: count(v.id, "sell"), sold: 0 })) : null; },
     async saveVendor(v) { const d = get(); d.vendors = d.vendors.map(x => x.id === v.id ? v : x); put(d); },
     async myOrders(vid) { return get().orders.filter(o => o.vendorId === vid).map(o => ({ ...o, email: undefined })); },
     async closeOrder(c, status, extra = {}) { const d = get(), o = byCode(d, c); Object.assign(o, extra, { status, closed: new Date().toISOString() }); put(d); },
@@ -321,6 +324,8 @@ const SUPA = (() => {
       const [v, items, rules] = await Promise.all([c.from("vendors").select("id,name,blurb,collectr,socials,notify,buying,showcase_only,min_price,reliable,away,terms_text,terms_pays,terms_condition,default_pay_type,default_pay_value").eq("id", vid).single(),
         c.from("buy_list_items").select("*").eq("vendor_id", vid), c.from("buy_rules").select("*").eq("vendor_id", vid)]).then(r => r.map(must));
       return toVendor(v, items, rules); },
+    // Every vendor, for the site owner only: null for anyone else (admin_vendors in singles/admin.sql decides).
+    async adminVendors() { return must(await (await client()).rpc("admin_vendors")); },
     async signOut() { await (await client()).auth.signOut({ scope: "local" }); },
     async signOutEverywhere() { await (await client()).auth.signOut({ scope: "global" }); },
     async saveVendor(v) { const c = await client();
