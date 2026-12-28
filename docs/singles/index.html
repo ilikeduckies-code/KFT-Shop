@@ -164,7 +164,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
         <p class="note" id="vendorNote" role="status" hidden></p>
         <label for="event">Pickup</label><select id="event" required></select>
         <p class="note" id="eventNote"></p>
-        <div id="big" class="warn" hidden>Over $100? You can ask the vendor for another day, still at Kung Fu Tea Huntington. <label class="check"><input type="checkbox" id="otherDay"> Ask for another day</label><div id="ptimeWrap" hidden><label for="ptime">Pickup time</label><select id="ptime"></select></div></div>
+        <div id="big" class="warn" hidden><b>Over $100? You can ask for another day.</b> Pick a game night for now and send your request. Then message <span id="bigV">the vendor</span> to agree on a day and time. It's still at Kung Fu Tea Huntington, while we're open: 12 to 9 p.m., or 10 p.m. on Friday and Saturday.</div>
         <div class="row2"><div><label for="nick">Nickname</label><input id="nick" required maxlength="30" autocomplete="nickname"></div>
         <div hidden><label for="email">Email (optional)</label><input id="email" type="email" autocomplete="email"></div></div><!-- email hidden until request emails are set up -->
         <p class="note" style="margin-top:6px">Just a nickname, no account. Updates show on your request page.</p>
@@ -182,7 +182,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
   <div class="photo" role="img" aria-label="Red lanterns over the hills in Jiufen, Taiwan"></div>
   <div class="wrap"><div class="eye">Pickup</div><h2 id="gn">Only at game nights</h2>
   <p class="lead" style="color:#eef2ee">Every pickup happens at an event at Kung Fu Tea Huntington, so you can grab a drink, check your cards and play.</p>
-  <div class="facts"><div><b>Where</b>Kung Fu Tea Huntington, 564 64 Ave NE, Calgary</div><div><b>When</b>The next game night after your request. Requests made on a game night go to the one after.</div><div><b>Over $100</b>Ask the vendor for another day, still at Huntington.</div></div></div>
+  <div class="facts"><div><b>Where</b>Kung Fu Tea Huntington, 564 64 Ave NE, Calgary</div><div><b>When</b>The next game night after your request. Requests made on a game night go to the one after.</div><div><b>Over $100</b>Message the vendor to agree on another day, still at Huntington.</div></div></div>
   <p class="credit">Jiufen, Taiwan · photo by @beefjarkle</p>
 </section>
 
@@ -200,7 +200,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 </div></section>
 </main>
 <a class="mbar" id="mbar" href="#panel" hidden><span id="mbarN"></span><span>View request →</span></a>
-<script src="config.js?v=85536583"></script><script src="app.js?v=79a4583f"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=25de782e"></script>
 <script>
 chrome("index.html"); decode($(".hero h1"));
 // Easter egg: untick it and every card falls (bearing.js, loaded only then).
@@ -386,14 +386,8 @@ magnetic($("#grid"), ".vers button");
 // On a vendor's showcase tab, the tab follows the vendor picked in the form (back to all cards if they have no showcase).
 $("#vendor").onchange = () => { const tab = id => $$(".tab", $("#shops")).find(b => b.dataset.v === id); shop ? (tab($("#vendor").value) || tab("")).click() : run(); };
 $("#vendorNote").onclick = e => { if (e.target.id !== "dropOff") return; const off = notSold(); req = req.filter(r => !off.includes(r)); keepCart(); draw(); $("#sendMsg").textContent = ""; };
-// Pickup: the next game nights, or with "another day" any day in the next two weeks after 6 p.m.
-function setPickup() {
-  const other = $("#otherDay").checked; $("#ptimeWrap").hidden = !other;
-  fillNights(vendorNow(), other ? pickupDays() : nextEvents(), other ? `Any day after 6 p.m. at ${PLACE}. It closes at 9 p.m., 10 p.m. on Friday and Saturday.` : `At ${PLACE}. Requests made on a game night go to the next one.`);
-  setTimes();
-}
-function setTimes() { const was = $("#ptime").value; if ($("#otherDay").checked) $("#ptime").innerHTML = pickupTimes(dayOf($("#event").value)).map(t => `<option value="${t}"${t === was ? " selected" : ""}>${fmtTime(t)}</option>`).join(""); }
-$("#otherDay").onchange = setPickup; $("#event").onchange = setTimes; // firm prices are per vendor
+// Pickup: the next game nights. Another day is agreed with the vendor by message.
+const setPickup = () => fillNights(vendorNow(), nextEvents(), `At ${PLACE}. Requests made on a game night go to the next one.`);
 let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(run, 120); };
 $("#sort").onchange = run;
 $("#grid").onclick = e => {
@@ -428,7 +422,7 @@ import("./flick.js?v=bad5a4f6").then(m => m.flick($("#grid"), { box: target, add
 // How the player wants to talk to the chosen vendor. Nothing is ticked for them, so they always pick.
 let contactFor = null;
 function drawContact(v) {
-  if (!v || contactFor === v.id) return; contactFor = v.id; setPickup(); // each vendor has their own away days
+  if (!v || contactFor === v.id) return; contactFor = v.id; $("#bigV").textContent = v.name; setPickup(); // each vendor has their own away days
   const was = ($("#contact input:checked") || {}).value;
   $("#contact").innerHTML = `<legend>How do you want to talk to ${esc(v.name)}?</legend>` + [...contactsOf(v).map(([k, t]) => [k, k === "discord" ? "Message on the KFT Discord" : "Message on " + t]), ["none", "No messages"]]
     .map(([k, t]) => `<label class="chk"><input type="radio" name="contact" value="${k}" required ${k === was ? "checked" : ""}> ${t}</label>`).join("")
@@ -461,7 +455,7 @@ function draw() {
       <span class="r"><span class="num">${p == null ? "No price" : money(p * r.qty)}</span><button type="button" class="rmall" data-x="${i}" aria-label="Remove all ${esc(c.n)}">Remove</button></span></div>`; }).join("") + `<button class="link" type="button" id="clear" style="margin-top:10px">Clear all</button>` : '<p class="empty">Tap a price to add a card, or ' + (FINE ? "flick one in here." : "hold one and flick it down.") + "</p>";
   $("#total").textContent = money(tot);
   $$("#grid .vers button").forEach(b => { const l = req.find(r => r.id === +b.closest(".card").dataset.id && r.ver === b.dataset.v); b.classList.toggle("added", !!l); if (l) b.dataset.n = l.qty; });
-  $("#big").hidden = tot < 100; if (tot < 100 && $("#otherDay").checked) { $("#otherDay").checked = false; setPickup(); }
+  $("#big").hidden = tot < 100;
   $("#mbar").hidden = !all; $("#mbarN").textContent = `${all} card${all === 1 ? "" : "s"} · ${bad ? `${bad} not sold by ${v.name}` : money(tot)}`;
 }
 $("#lines").onclick = e => {
@@ -488,10 +482,10 @@ $("#send").onsubmit = async e => {
   if (notSold().length) { $("#sendMsg").textContent = `Remove the cards ${vendorNow().name} doesn't sell, or pick another vendor.`; return; }
   const btn = $("#send").querySelector("button:last-of-type"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
   let code; const contact = $("#contact input:checked").value, v = vendorNow();
-  try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, otherDay: $("#otherDay").checked, time: $("#ptime").value, contact, note: $("#note").value.trim(),
+  try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, contact, note: $("#note").value.trim(),
     lines: req.map(r => ({ ...r, est: priceOf(card(r.id), r.ver), name: label(card(r.id)) })) }); }
   catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
-  const sent = { kind: "request", vendor: v.name, event: $("#event").value, otherDay: $("#otherDay").checked, time: $("#ptime").value }; $("#askNote")?.remove();
+  const sent = { kind: "request", vendor: v.name, event: $("#event").value }; $("#askNote")?.remove();
   btn.disabled = false; $("#note").value = ""; req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added"));
   if ($("#sent")) $("#sent").remove();
   $("#send").insertAdjacentHTML("beforebegin", `<div class="ok" id="sent"><div class="eye">Request sent</div><div class="code">${code}</div>${contactHTML(code, "request", v, contact)}${calHTML(sent)}${keepCodeHTML(code, "request")}<button type="button" class="btn" id="again" style="width:100%;margin-top:14px">Make a new request</button></div>`);

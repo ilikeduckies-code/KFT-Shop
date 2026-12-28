@@ -22,10 +22,7 @@ function fillNights(v, days, note = "") {
     return `<option value="${p.iso}"${gone ? " disabled" : p.iso === was ? " selected" : ""}>${fmtDate(p.date)}${p.time ? ", " + p.time : ""}${gone ? " (vendor away)" : ""}</option>`; }).join("");
   $("#eventNote").textContent = note + (off.length ? ` ${v.name} can't make it on ${off.map(p => fmtDate(p.date)).join(" or ")}.` : "");
 }
-// Another-day pickups: any day in the next two weeks, from 6 p.m. until half an hour before Kung Fu Tea Huntington closes
-// (9 p.m., 10 p.m. Friday and Saturday). place_order in singles/pickup.sql checks the same hours.
-const pickupDays = (n = 14, now = new Date()) => Array.from({ length: n }, (_, i) => { const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + 1); return { date, iso: date.toISOString().slice(0, 10) }; }).filter(p => !NO_PICKUP.includes(p.iso));
-const pickupTimes = d => { const out = []; for (let m = 18 * 60; m <= (d.getDay() >= 5 ? 21.5 : 20.5) * 60; m += 30) out.push(`${m / 60 | 0}:${m % 60 ? "30" : "00"}`); return out; };
+// Older requests could pick another day and time on the form; now players agree on one with the vendor.
 const fmtTime = t => `${t.split(":")[0] - 12}:${t.split(":")[1]} p.m.`;
 const pickupText = o => o.otherDay && o.time ? `${fmtDate(new Date(o.event + "T12:00"))}, ${fmtTime(o.time)}` : null;
 const fmtDate = d => d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" });
@@ -535,7 +532,7 @@ document.addEventListener("pointerout", e => { const s = sealHost(e); if (s && !
 /* ---------- Self-check (runs once per page load, console only) ---------- */
 function selfCheck() {
   { const t = new Date("2026-12-22T18:00Z"), keep = EVENTS; EVENTS = ["2026-12-22", "2026-12-25", "2026-12-29", "2027-01-05", "2027-03-30"].map(iso => ({ iso, time: "6:30 p.m." }));
-    console.assert(nextEvents(4, t).map(e => e.iso).join() === "2026-12-29,2027-01-05" && calgaryDay(new Date("2026-12-23T05:59Z")) === "2026-12-22" && !pickupDays(14, t).some(p => NO_PICKUP.includes(p.iso)), "pickup lists: not today, not closed dates, not past 60 days"); EVENTS = keep; }
+    console.assert(nextEvents(4, t).map(e => e.iso).join() === "2026-12-29,2027-01-05" && calgaryDay(new Date("2026-12-23T05:59Z")) === "2026-12-22", "pickup lists: not today, not closed dates, not past 60 days"); EVENTS = keep; }
   { const keep = EVENTS; EVENTS = [{ iso: "2026-12-31", time: "6:30 p.m." }, { iso: "2027-01-24", time: "12:00 p.m." }]; const at = o => /DTSTART(.*)\r\nDTEND(.*)\r/.exec(calLinks({ kind: "request", ...o }).ics).slice(1).join();
     console.assert(at({ event: "2026-12-31" }) === ":20261231T183000,:20261231T193000" && at({ event: "2027-01-24" }) === ":20270124T120000,:20270124T130000" && at({ event: "2026-12-30", otherDay: true, time: "20:00" }) === ":20261230T200000,:20261230T210000"
       && at({ event: "2027-02-28" }) === ";VALUE=DATE:20270228,;VALUE=DATE:20270301", "calendar times"); EVENTS = keep; }
