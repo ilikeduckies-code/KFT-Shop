@@ -51,7 +51,7 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 @media (max-width:700px){.rule{grid-template-columns:1fr}}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=aadc4677"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=2467df58"></script>
 <script>
 chrome("vendor.html");
 let d = { requests: [], sells: [] }, me = null, admin = null, pick = "", tab = "requests", sel = new Set();
@@ -413,11 +413,14 @@ function everyone() {
     <table><tbody>${r.lines.map(l => `<tr><td class="${l.dropped ? "no" : ""}">${esc(nameOf(l.id))} <span class="mute">${VER[l.ver]}</span></td><td class="num">${l.dropped ? "Removed by player" : `${haveOf(l)} of ${l.qty}`}</td></tr>`).join("")}</tbody></table></details>`;
   const shortRow = r => `<details><summary><b>${fmtDate(new Date(r.event + "T12:00"))}</b><span>${esc(r.nickname)}</span><span>${esc(r.v.name)}</span><span>${money(r.lines.reduce((n, l) => n + (l.dropped ? 0 : (l.est || 0) * (l.qty - haveOf(l))), 0))}</span><span><b>${shortOf(r)} of ${cards(r.lines.reduce((n, l) => n + (l.dropped ? 0 : l.qty), 0))}</b> <span class="mute">${STATUS[r.status]}</span></span></summary>
     <table><tbody>${r.lines.filter(l => !l.dropped && haveOf(l) < l.qty).map(l => `<tr><td>${esc(nameOf(l.id))} <span class="mute">${VER[l.ver]}</span></td><td class="num">${l.qty - haveOf(l)} of ${l.qty} not in stock</td></tr>`).join("")}</tbody></table></details>`;
+  const missed = missedCards(short), missedRow = m => { const c = card(m.id), p = c && cadOf(c, m.ver); return `<tr><td style="white-space:normal">${esc(nameOf(m.id))}<br><span class="mute">${VER[m.ver]}${c ? " · " + esc(setLine(c)) : ""}</span></td><td class="num">${m.players}</td><td class="num">${m.copies}</td><td class="num">${p == null ? "—" : money(p)}</td></tr>`; };
   $("#pane").innerHTML = `<label for="pick" style="margin-top:0">Vendor</label><select id="pick" style="max-width:320px"><option value="">All vendors</option>${admin.map(v => `<option value="${esc(v.id)}"${v.id === pick ? " selected" : ""}>${esc(v.name)} (${v.reqs.filter(r => r.status === "open").length} open)</option>`).join("")}</select>
     <p class="note">Only you can see this tab. It's as of when you opened the page.</p>
     <h2 style="margin-top:28px">Open requests (${open.length})</h2><div class="openreq">${open.map(row).join("") || '<p class="empty">No open requests.</p>'}</div>
     <h2 style="margin-top:36px">Cards not in stock (${sum(short, shortOf)})</h2><p class="note">${short.length ? `From ${short.length} of ${reqs.length} requests. ` : ""}${sum(open, uncounted) ? `${cards(sum(open, uncounted))} on open requests ${sum(open, uncounted) === 1 ? "hasn't" : "haven't"} been counted yet, so this can grow. ` : ""}Cards the player removed aren't included.</p>
     <div class="openreq">${short.map(shortRow).join("") || '<p class="empty">No cards marked out of stock on a request.</p>'}</div>
+    ${missed.length ? `<h2 style="margin-top:36px">Cards to restock (${missed.length})</h2><p class="note" style="max-width:60ch">The cards above, with the ones most players asked for first${missed.length > 25 ? " (top 25)" : ""}. A player who asked twice for the same card counts once. Players are told apart by nickname, so treat the count as a guide.</p>
+    <table style="max-width:760px"><thead><tr><th>Card</th><th class="num">Players</th><th class="num">Short</th><th class="num">Market</th></tr></thead><tbody>${missed.slice(0, 25).map(missedRow).join("")}</tbody></table>` : ""}
     <h2 style="margin-top:36px">Vendor details</h2>` + shown.map(v => `<section class="box"><h3><span>${esc(v.name)}</span><small>${[v.reliable && "Reliable", v.buying && "Buying", v.showcase_only && "Showcase cards only", !v.active && "Hidden from the site"].filter(Boolean).join(" · ")}</small></h3>
     <div class="everyone"><div><h4>Contact</h4>${facts([["Sign-in", v.signins.map(s => s.email).join(", ")], ["Last sign-in", v.signins.map(s => day(s.last)).join(", ")], ["Alert email", v.notify_email], ["Discord alerts", alerts(v)], ["Added", day(v.created_at)]])}${socialsHTML({ socials: v.socials })}</div>
     <div><h4>Activity</h4>${facts([["Requests", tally(v.requests)], ["Not in stock", cards(sum(v.reqs, shortOf))], ["Last request", day(v.last_request)], ["Sold", money(+v.sold)], ["Buy offers", tally(v.sells)], ["Nights away", nights(v.away || [])], ["Sales sheet", v.sheet_set ? "Connected" : "Not connected"]])}</div>

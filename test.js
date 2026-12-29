@@ -41,6 +41,14 @@ assert.ok(html.includes("Save $30<") && html.includes("$70<sup>.00</sup>") && ht
 assert.ok(!html.includes("Riftbound <b>") && html.includes('<span class="nw">EB-03</span>') && html.includes('href="/sleeves/"'));
 console.log("ok 4");
 
+// Cards to restock on the owner's All vendors tab (docs/singles/app.js).
+const appJs = require("fs").readFileSync(require("path").join(__dirname, "docs/singles/app.js"), "utf8").replace(/\r/g, "");
+const missedCards = new Function(appJs.match(/^const haveOf = .*$/m)[0] + appJs.match(/^function missedCards[^]*?^}/m)[0] + "return missedCards")();
+const ask = (nickname, ...lines) => ({ nickname, lines: lines.map(([id, qty, have, dropped]) => ({ id, ver: "N", qty, have, dropped, bring: true })) });
+assert.deepStrictEqual(missedCards([ask("Ana", [1, 3, 1], [2, 9, 0]), ask(" ana ", [1, 3, 0]), ask("constructor", [1, 1, 0]), ask("Bo", [3, 2, null], [4, 2, 0, true], [5, 1, 1])]).map(m => [m.id, m.players, m.copies]),
+  [[1, 2, 4], [2, 1, 9]]); // asked twice counts once; not counted yet, removed by the player and in stock don't count
+console.log("ok missed cards");
+
 // Flicking a singles card: which throws reach the request box (docs/singles/flick.js).
 import("data:text/javascript," + encodeURIComponent(require("fs").readFileSync(require("path").join(__dirname, "docs/singles/flick.js"), "utf8"))).then(({ lands, banked, turned, power }) => {
   const box = { left: 900, right: 1200, top: 100, bottom: 900 }, bar = { left: 0, right: 375, top: 750, bottom: 812 };

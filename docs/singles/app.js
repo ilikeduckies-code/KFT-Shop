@@ -47,6 +47,17 @@ function priceMath(c, ver) { return c.usd[ver] == null ? "No recent sales, so no
 const imgOf = (c, w = 300) => !c || !c.img ? null : /^tcg-\d+$/.test(c.img) ? `https://tcgplayer-cdn.tcgplayer.com/product/${c.img.slice(4)}_in_${w > 200 ? "1000x1000" : "400x400"}.jpg`
   : `https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/${c.img}.png?accountingTag=RB&fm=webp&q=80&w=${w}`;
 const haveOf = l => l.dropped ? 0 : l.have ?? (l.bring === false ? 0 : l.qty);
+// Cards vendors didn't have, most players first. A player counts once per card, at their biggest gap, so asking again doesn't count twice.
+function missedCards(reqs) {
+  const all = new Map();
+  for (const r of reqs) for (const l of r.lines) {
+    const n = l.dropped ? 0 : l.qty - haveOf(l), k = l.id + l.ver, who = r.nickname.trim().toLowerCase();
+    if (n <= 0) continue;
+    if (!all.has(k)) all.set(k, { id: l.id, ver: l.ver, by: new Map() });
+    const by = all.get(k).by; by.set(who, Math.max(by.get(who) || 0, n));
+  }
+  return [...all.values()].map(({ id, ver, by }) => ({ id, ver, players: by.size, copies: [...by.values()].reduce((a, b) => a + b) })).sort((a, b) => b.players - a.players || b.copies - a.copies);
+}
 const DISCORD = "https://discord.gg/ZrfxZWkZ9J";
 // A request line's price now: a firm price stays put, a market price follows the market.
 const lineNow = (l, min) => l.firm ? l.est : atLeast(cadOf(card(l.id), l.ver), min);
