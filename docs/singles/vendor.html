@@ -51,7 +51,7 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 @media (max-width:700px){.rule{grid-template-columns:1fr}}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=da305451"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=aadc4677"></script>
 <script>
 chrome("vendor.html");
 let d = { requests: [], sells: [] }, me = null, admin = null, pick = "", tab = "requests", sel = new Set();
@@ -398,21 +398,29 @@ function history() {
 function everyone() {
   const day = t => t ? new Date(t).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" }) : "Never";
   const nights = a => a.filter(x => x >= calgaryDay()).sort().map(x => fmtDate(new Date(x + "T12:00"))).join("; ") || "None";
-  const tally = o => [["open", "open"], ["done", "completed"], ["noshow", "no-show"], ["cancelled", "cancelled"], ["unfilled", "none in stock"], ["rejected", "rejected"]].filter(([k]) => o[k]).map(([k, t]) => `${o[k]} ${t}`).join(", ") || "None yet";
+  const STATUS = { open: "open", done: "completed", noshow: "no-show", cancelled: "cancelled", unfilled: "none in stock", rejected: "rejected" };
+  const tally = o => Object.entries(STATUS).filter(([k]) => o[k]).map(([k, t]) => `${o[k]} ${t}`).join(", ") || "None yet";
   const alerts = v => ![].concat(v.notify || []).includes("discord") ? "Off" : v.discord_set ? "On" : "On, but no Discord channel is connected";
   const facts = rows => `<dl class="vs-facts">${rows.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x || "Not set")}</dd>`).join("")}</dl>`;
   const shown = admin.filter(v => !pick || v.id === pick), today = calgaryDay();
-  const open = shown.flatMap(v => v.open.map(r => ({ ...r, v }))).sort((a, b) => a.event.localeCompare(b.event));
+  const reqs = shown.flatMap(v => v.reqs.map(r => ({ ...r, v }))).sort((a, b) => a.event.localeCompare(b.event)), open = reqs.filter(r => r.status === "open");
+  // Cards not in stock: what the vendor counted or marked out. A card nobody has counted yet isn't short.
+  const short = reqs.filter(shortOf).reverse(), sum = (rs, f) => rs.reduce((n, r) => n + f(r), 0), cards = n => `${n} card${n === 1 ? "" : "s"}`;
+  const uncounted = r => r.lines.reduce((n, l) => n + (!l.dropped && l.have == null && l.bring !== false ? l.qty : 0), 0);
   const where = r => r.event < today ? "Pickup day passed, not closed" : (r.v.away || []).includes(r.event) ? "Vendor away that day" : r.confirm === "yes" ? "Player confirmed" : r.confirm === "asked" ? "Waiting on player" : "Waiting on vendor";
   const row = r => `<details><summary><b>${pickupText(r) || fmtDate(new Date(r.event + "T12:00"))}</b><span>${esc(r.nickname)}</span><span>${esc(r.v.name)}</span><span>${money(brought(r))}</span><span class="pill ${r.event >= today && r.confirm === "yes" ? "ok" : "wait"}">${where(r)}</span></summary>
     <p class="mute">Sent ${day(r.created)}${r.contact ? ` · ${r.contact === "none" ? "Chose no messages" : "Talks on " + esc(contactName(r.contact))}` : ""}${r.moved ? " · Moved by the player" : ""}</p>
     <table><tbody>${r.lines.map(l => `<tr><td class="${l.dropped ? "no" : ""}">${esc(nameOf(l.id))} <span class="mute">${VER[l.ver]}</span></td><td class="num">${l.dropped ? "Removed by player" : `${haveOf(l)} of ${l.qty}`}</td></tr>`).join("")}</tbody></table></details>`;
-  $("#pane").innerHTML = `<label for="pick" style="margin-top:0">Vendor</label><select id="pick" style="max-width:320px"><option value="">All vendors</option>${admin.map(v => `<option value="${esc(v.id)}"${v.id === pick ? " selected" : ""}>${esc(v.name)} (${v.open.length} open)</option>`).join("")}</select>
+  const shortRow = r => `<details><summary><b>${fmtDate(new Date(r.event + "T12:00"))}</b><span>${esc(r.nickname)}</span><span>${esc(r.v.name)}</span><span>${money(r.lines.reduce((n, l) => n + (l.dropped ? 0 : (l.est || 0) * (l.qty - haveOf(l))), 0))}</span><span><b>${shortOf(r)} of ${cards(r.lines.reduce((n, l) => n + (l.dropped ? 0 : l.qty), 0))}</b> <span class="mute">${STATUS[r.status]}</span></span></summary>
+    <table><tbody>${r.lines.filter(l => !l.dropped && haveOf(l) < l.qty).map(l => `<tr><td>${esc(nameOf(l.id))} <span class="mute">${VER[l.ver]}</span></td><td class="num">${l.qty - haveOf(l)} of ${l.qty} not in stock</td></tr>`).join("")}</tbody></table></details>`;
+  $("#pane").innerHTML = `<label for="pick" style="margin-top:0">Vendor</label><select id="pick" style="max-width:320px"><option value="">All vendors</option>${admin.map(v => `<option value="${esc(v.id)}"${v.id === pick ? " selected" : ""}>${esc(v.name)} (${v.reqs.filter(r => r.status === "open").length} open)</option>`).join("")}</select>
     <p class="note">Only you can see this tab. It's as of when you opened the page.</p>
     <h2 style="margin-top:28px">Open requests (${open.length})</h2><div class="openreq">${open.map(row).join("") || '<p class="empty">No open requests.</p>'}</div>
+    <h2 style="margin-top:36px">Cards not in stock (${sum(short, shortOf)})</h2><p class="note">${short.length ? `From ${short.length} of ${reqs.length} requests. ` : ""}${sum(open, uncounted) ? `${cards(sum(open, uncounted))} on open requests ${sum(open, uncounted) === 1 ? "hasn't" : "haven't"} been counted yet, so this can grow. ` : ""}Cards the player removed aren't included.</p>
+    <div class="openreq">${short.map(shortRow).join("") || '<p class="empty">No cards marked out of stock on a request.</p>'}</div>
     <h2 style="margin-top:36px">Vendor details</h2>` + shown.map(v => `<section class="box"><h3><span>${esc(v.name)}</span><small>${[v.reliable && "Reliable", v.buying && "Buying", v.showcase_only && "Showcase cards only", !v.active && "Hidden from the site"].filter(Boolean).join(" · ")}</small></h3>
     <div class="everyone"><div><h4>Contact</h4>${facts([["Sign-in", v.signins.map(s => s.email).join(", ")], ["Last sign-in", v.signins.map(s => day(s.last)).join(", ")], ["Alert email", v.notify_email], ["Discord alerts", alerts(v)], ["Added", day(v.created_at)]])}${socialsHTML({ socials: v.socials })}</div>
-    <div><h4>Activity</h4>${facts([["Requests", tally(v.requests)], ["Last request", day(v.last_request)], ["Sold", money(+v.sold)], ["Buy offers", tally(v.sells)], ["Nights away", nights(v.away || [])], ["Sales sheet", v.sheet_set ? "Connected" : "Not connected"]])}</div>
+    <div><h4>Activity</h4>${facts([["Requests", tally(v.requests)], ["Not in stock", cards(sum(v.reqs, shortOf))], ["Last request", day(v.last_request)], ["Sold", money(+v.sold)], ["Buy offers", tally(v.sells)], ["Nights away", nights(v.away || [])], ["Sales sheet", v.sheet_set ? "Connected" : "Not connected"]])}</div>
     <div><h4>Selling and buying</h4>${facts([["Minimum", v.min_price ? money(+v.min_price) + " a card" : "None"], ["Showcase", v.showcase + " cards"], ["Out of stock", v.outs + " cards"], ["Buy list", v.buy_list + " cards"], ["Buy rules", v.rules + " on"], ["Pays", v.terms_pays], ["Condition", v.terms_condition]])}</div></div>
     ${facts([["About", v.blurb], ["Terms", v.terms_text]])}</section>`).join("") + `<p class="note">Sold is what players paid, or the estimate when the vendor didn't enter an amount.</p>`;
   $("#pick").onchange = e => { pick = e.target.value; everyone(); $("#pick").focus(); };

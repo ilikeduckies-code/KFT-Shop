@@ -22,11 +22,12 @@ language sql stable security definer set search_path = public as $$
       'last_request', (select max(created_at) from orders o where o.vendor_id = v.id and o.kind = 'request'),
       'requests', (select coalesce(jsonb_object_agg(status, n), '{}') from (select status, count(*) n from orders o where o.vendor_id = v.id and o.kind = 'request' group by status) x),
       'sells', (select coalesce(jsonb_object_agg(status, n), '{}') from (select status, count(*) n from orders o where o.vendor_id = v.id and o.kind = 'sell' group by status) x),
-      -- Requests still open, for the owner to follow up. No code (it lets anyone act as the player), notes or email.
-      'open', (select coalesce(jsonb_agg(to_jsonb(o) - 'code' - 'note' - 'vendor_note' || jsonb_build_object('order_lines',
-        (select coalesce(jsonb_agg(to_jsonb(l) - 'code' order by l.n), '[]') from order_lines l where l.code = o.code)) order by o.event_date, o.created_at), '[]') from orders o where o.vendor_id = v.id and o.kind = 'request' and o.status = 'open'),
+      -- Every request, for the owner to follow up and see what was out of stock. No code (it lets anyone act as the player), notes or email.
+      -- shortcut: sends them all each time, add a date limit once there are thousands.
+      'reqs', (select coalesce(jsonb_agg(to_jsonb(o) - 'code' - 'note' - 'vendor_note' || jsonb_build_object('order_lines',
+        (select coalesce(jsonb_agg(to_jsonb(l) - 'code' order by l.n), '[]') from order_lines l where l.code = o.code)) order by o.event_date, o.created_at), '[]') from orders o where o.vendor_id = v.id and o.kind = 'request'),
       -- What players paid, or the estimate when the vendor didn't enter it (same as vendor_history).
-      'sold', (select coalesce(sum(coalesce(o.paid, (select sum(l.est * l.qty) from order_lines l where l.code = o.code and l.bring))), 0) from orders o where o.vendor_id = v.id and o.kind = 'request' and o.status = 'done')
+      'sold', (select coalesce(sum(coalesce(o.paid, (select sum(l.est * line_have(l)) from order_lines l where l.code = o.code))), 0) from orders o where o.vendor_id = v.id and o.kind = 'request' and o.status = 'done')
     ) order by v.name), '[]') from vendors v) end $$;
 revoke all on function admin_vendors() from public, anon;
 grant execute on function admin_vendors() to authenticated;
