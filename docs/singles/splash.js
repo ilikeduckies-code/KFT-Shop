@@ -199,7 +199,7 @@ function maw(under, g, t) {
   }
 }
 function chogath(low, high) {
-  const back = canvas(300, 240, 150, 120), c = canvas(300, 240, 150, 120), card = low.parentElement.querySelector(":scope>img,:scope>.ph"); low.append(back); high.append(c);
+  const back = canvas(300, 240, 150, 120), c = canvas(300, 240, 150, 120), card = low.parentElement.querySelector(":scope>img,:scope>.ph"); low.append(back); high.append(c); if (card) back.style.scale = c.style.scale = .66; // the request box clips at its edge, so the jaws stay inside it
   if (card) card.animate({ transform: ["none", "scale(.94,.72)", "scale(1.05,1.08)", "none"], offset: [0, .2, .6, 1] }, { duration: 300, delay: HIT * 2 + SNAP - 30, easing: "ease-out" });
   run([c, back], 1300, t => maw(back.getContext("2d"), c.getContext("2d"), t));
 }

@@ -102,7 +102,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 .night{position:relative;color:#fff;background:var(--night);overflow:hidden;padding:0}
 .night .photo{position:absolute;inset:0;background:url(img/jiufen.jpg) center 35%/cover;opacity:.55}
 .night .wrap{position:relative;padding-top:42px;padding-bottom:20px}
-.night h2{max-width:14ch}
+.night h2{max-width:14ch}.night :is(h2,.eye){color:#fff}
 .facts{display:grid;grid-template-columns:repeat(3,1fr);margin-top:40px;background:rgba(22,40,27,.88)}
 .facts div{padding:24px;border-right:1px solid #3a5a40}.facts div:last-child{border:0}.facts b{display:block;font:700 26px Oswald,sans-serif;text-transform:uppercase;margin-bottom:4px}
 .credit{position:relative;text-align:right;font-size:12px;color:#d7e0d7;padding:10px 28px 14px}
@@ -111,6 +111,10 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 .faq summary{cursor:pointer;font:500 19px Oswald,sans-serif;text-transform:uppercase;color:var(--g3)}
 .faq p{margin-top:8px;max-width:60ch}
 .mbar{display:none}
+/* On computers the request box fits the screen and scrolls inside, with the estimate and Send always in view. */
+#send[hidden]~#foot{display:none}
+@media (min-width:901px) and (min-height:560px){#panel{max-height:calc(100vh - 104px);overflow:hidden auto;scrollbar-width:thin;scroll-padding:20px 0 200px;padding-bottom:0}
+#foot{position:sticky;bottom:0;z-index:2;background:inherit;border-top:1px solid var(--line);--p:clamp(22px,2vw,32px);margin:16px calc(var(--p) * -1) 0;padding:0 var(--p) 18px}#foot .total{margin:10px 0 0}#foot .btn{margin-top:8px!important}}
 @media (max-width:900px){#find{scroll-margin-top:120px}.tools{grid-template-columns:1fr}.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;justify-content:space-between;align-items:center;background:var(--g3);color:#fff;padding:14px 20px;font:500 15px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}.mbar[hidden]{display:none}footer{padding-bottom:110px}
 .hero{grid-template-columns:1fr;min-height:0}.stage{max-width:520px;width:100%;margin-inline:auto;justify-self:auto}.steps,.facts{grid-template-columns:1fr 1fr}}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
@@ -171,9 +175,9 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
         <p class="note keepnote">After you send, you get a code like RB-7K2M9Q. <b>Save it</b> (screenshot or bookmark): it's how you check your request and confirm pickup. Find it later under My requests.</p>
         <fieldset class="notify" id="contact"></fieldset>
         <label for="note">Note for the vendor (optional)</label><textarea id="note" rows="2" maxlength="300" placeholder="Like “played condition is fine”"></textarea>
-        <button class="btn" style="width:100%;margin-top:14px" id="sendBtn">Send request</button>
-        <p class="note" id="sendMsg" role="status"></p>
       </form>
+      <div id="foot"><button class="btn" style="width:100%;margin-top:14px" id="sendBtn" form="send">Send request</button>
+        <p class="note" id="sendMsg" role="status"></p></div>
     </aside>
   </div>
 </div></section>
@@ -399,10 +403,10 @@ function add(id, ver) {
   const was = req.findIndex(r => r.id === id && r.ver === ver), l = was < 0 ? { id, ver, qty: 0 } : req.splice(was, 1)[0];
   l.qty++; req.unshift(l); keepCart(); draw(); arrive(was < 0 ? req.length : was);
 }
-let splash = null; import("./splash.js?v=4a0a7913").then(m => splash = m.splash).catch(e => console.error(e)); // without it the new line is just tinted
+let splash = null; import("./splash.js?v=6027decf").then(m => splash = m.splash).catch(e => console.error(e)); // without it the new line is just tinted
 // Plays on the line just added; `from` is where it was in the list, so only the lines it passed slide down.
 function arrive(from) {
-  const [top, ...rest] = $$("#lines .line"), bar = $("#mbar"); top.classList.add("new");
+  const [top, ...rest] = $$("#lines .line"), bar = $("#mbar"); top.classList.add("new"); $("#panel").scrollTop = 0;
   // The whole box glows once, so an add shows however far down a long list you are.
   const glow = (ring, soft) => `0 0 0 4px rgba(95,160,103,${ring}), 0 0 22px rgba(95,160,103,${ring}), inset 0 0 34px rgba(95,160,103,${soft})`;
   target().animate({ boxShadow: [glow(0, 0), glow(.6, .3), glow(0, 0)], offset: [0, .25, 1] }, { duration: 550, delay: CALM ? 0 : 65, easing: "ease-out" });
@@ -414,7 +418,9 @@ function arrive(from) {
 }
 // On a phone the request box is far down the page, so cards are thrown at the bar along the bottom instead.
 const PHONE = matchMedia("(max-width:900px)"), target = () => PHONE.matches ? $("#mbar") : $("#panel");
-import("./flick.js?v=bad5a4f6").then(m => m.flick($("#grid"), { box: target, add, calm: CALM, spot: () => { if (PHONE.matches) return [70, innerHeight - 25]; const r = $("#lines").getBoundingClientRect(); return [r.left + 20, r.top + 36]; }, floor: () => PHONE.matches && !$("#mbar").hidden ? $("#mbar").getBoundingClientRect().top : innerHeight, hold(on, over) {
+// Phones show the estimate under the cards; computers show it above Send.
+(PHONE.onchange = () => PHONE.matches ? $("#lines").after($("#total").parentNode) : $("#foot").prepend($("#total").parentNode))();
+import("./flick.js?v=bad5a4f6").then(m => m.flick($("#grid"), { box: target, add, calm: CALM, spot: () => { if (PHONE.matches) return [70, innerHeight - 25]; $("#panel").scrollTop = 0; const r = $("#lines").getBoundingClientRect(); return [r.left + 20, r.top + 36]; }, floor: () => PHONE.matches && !$("#mbar").hidden ? $("#mbar").getBoundingClientRect().top : innerHeight, hold(on, over) {
   document.documentElement.classList.toggle("holding", on);
   [$("#mbar"), $("#panel")].forEach(b => { b.classList.toggle("catch", on && b === target()); b.classList.toggle("over", !!over && b === target()); });
   if (on && PHONE.matches) { $("#mbar").hidden = false; $("#mbarN").textContent = "Flick it here to add"; } else if (!on) draw();
@@ -472,7 +478,7 @@ $("#addDeck").onclick = () => {
   try { res = parseDeck($("#deck").value, { skipRunes: $("#skipRunes").checked, side: $("#withSide").checked }); }
   catch (e) { msg.textContent = "We couldn't read that deck code. Paste the text list from your deck builder instead."; return; }
   if (!res.lines.length) { msg.textContent = "No cards found. Check the list and try again."; return; }
-  const fresh = []; res.lines.forEach(({ c, qty }) => { const ver = versionsOf(c).find(v => cadOf(c, v) != null) || "N", l = [...req, ...fresh].find(r => r.id === c.id && r.ver === ver); l ? l.qty += qty : fresh.push({ id: c.id, ver, qty }); }); req = [...fresh, ...req]; // newest on top here too
+  const fresh = []; res.lines.forEach(({ c, qty }) => { const ver = versionsOf(c).find(v => cadOf(c, v) != null) || "N", l = [...req, ...fresh].find(r => r.id === c.id && r.ver === ver); l ? l.qty += qty : fresh.push({ id: c.id, ver, qty }); }); req = [...fresh, ...req]; $("#panel").scrollTop = 0; // newest on top here too
   keepCart(); draw();
   msg.textContent = `Added ${res.lines.reduce((n, l) => n + l.qty, 0)} cards` + (res.skipped ? `, skipped ${res.skipped} rune card${res.skipped > 1 ? "s" : ""}` : "") + (res.unknown.length ? `. Couldn't match: ${res.unknown.slice(0, 4).join(", ")}${res.unknown.length > 4 ? "…" : ""}` : ".");
 };
@@ -480,7 +486,7 @@ $("#send").onsubmit = async e => {
   e.preventDefault();
   if (!req.length) { $("#sendMsg").textContent = "Add at least one card first."; return; }
   if (notSold().length) { $("#sendMsg").textContent = `Remove the cards ${vendorNow().name} doesn't sell, or pick another vendor.`; return; }
-  const btn = $("#send").querySelector("button:last-of-type"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
+  const btn = $("#sendBtn"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
   let code; const contact = $("#contact input:checked").value, v = vendorNow();
   try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, contact, note: $("#note").value.trim(),
     lines: req.map(r => ({ ...r, est: priceOf(card(r.id), r.ver), name: label(card(r.id)) })) }); }
@@ -489,7 +495,7 @@ $("#send").onsubmit = async e => {
   btn.disabled = false; $("#note").value = ""; req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added"));
   if ($("#sent")) $("#sent").remove();
   $("#send").insertAdjacentHTML("beforebegin", `<div class="ok" id="sent"><div class="eye">Request sent</div><div class="code">${code}</div>${contactHTML(code, "request", v, contact)}${calHTML(sent)}${keepCodeHTML(code, "request")}<button type="button" class="btn" id="again" style="width:100%;margin-top:14px">Make a new request</button></div>`);
-  $("#sendMsg").textContent = ""; $("#send").hidden = true;
+  $("#sendMsg").textContent = ""; $("#send").hidden = true; $("#panel").scrollTop = 0;
   $("#again").onclick = () => { $("#sent").remove(); $("#send").hidden = false; $("#find").scrollIntoView({ behavior: CALM ? "auto" : "smooth" }); };
 };
 </script></body></html>
