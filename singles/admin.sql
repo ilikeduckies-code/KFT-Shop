@@ -7,7 +7,7 @@ alter table admins enable row level security;
 revoke all on admins from anon, authenticated;
 insert into admins select user_id from vendor_members where vendor_id = 'kftcg' on conflict do nothing;
 
--- Null for anyone who isn't an admin. Never returns the Discord webhook, the sheet key, request codes, nicknames or notes.
+-- Null for anyone who isn't an admin. Never returns the Discord webhook, the sheet key, request codes or notes.
 create or replace function admin_vendors() returns jsonb
 language sql stable security definer set search_path = public as $$
   select case when exists (select 1 from admins where user_id = auth.uid()) then (
@@ -22,6 +22,9 @@ language sql stable security definer set search_path = public as $$
       'last_request', (select max(created_at) from orders o where o.vendor_id = v.id and o.kind = 'request'),
       'requests', (select coalesce(jsonb_object_agg(status, n), '{}') from (select status, count(*) n from orders o where o.vendor_id = v.id and o.kind = 'request' group by status) x),
       'sells', (select coalesce(jsonb_object_agg(status, n), '{}') from (select status, count(*) n from orders o where o.vendor_id = v.id and o.kind = 'sell' group by status) x),
+      -- Requests still open, for the owner to follow up. No code (it lets anyone act as the player), notes or email.
+      'open', (select coalesce(jsonb_agg(to_jsonb(o) - 'code' - 'note' - 'vendor_note' || jsonb_build_object('order_lines',
+        (select coalesce(jsonb_agg(to_jsonb(l) - 'code' order by l.n), '[]') from order_lines l where l.code = o.code)) order by o.event_date, o.created_at), '[]') from orders o where o.vendor_id = v.id and o.kind = 'request' and o.status = 'open'),
       -- What players paid, or the estimate when the vendor didn't enter it (same as vendor_history).
       'sold', (select coalesce(sum(coalesce(o.paid, (select sum(l.est * l.qty) from order_lines l where l.code = o.code and l.bring))), 0) from orders o where o.vendor_id = v.id and o.kind = 'request' and o.status = 'done')
     ) order by v.name), '[]') from vendors v) end $$;
