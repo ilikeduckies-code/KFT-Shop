@@ -47,6 +47,15 @@ const missedCards = new Function(appJs.match(/^const haveOf = .*$/m)[0] + appJs.
 const ask = (nickname, ...lines) => ({ nickname, lines: lines.map(([id, qty, have, dropped]) => ({ id, ver: "N", qty, have, dropped, bring: true })) });
 assert.deepStrictEqual(missedCards([ask("Ana", [1, 3, 1], [2, 9, 0]), ask(" ana ", [1, 3, 0]), ask("constructor", [1, 1, 0]), ask("Bo", [3, 2, null], [4, 2, 0, true], [5, 1, 1])]).map(m => [m.id, m.players, m.copies]),
   [[1, 2, 4], [2, 1, 9]]); // asked twice counts once; not counted yet, removed by the player and in stock don't count
+const countLate = new Function(appJs.match(/^const calgaryDay = .*$/m)[0] + "\n" + appJs.match(/^const countDue = [^]*?^const countLate = .*$/m)[0] + "\nreturn countLate")();
+const night = new Date("2026-12-29T05:30Z"), due = (event, confirm = null, status = "open", created = "2026-12-20T18:00Z", moved = 0) => countLate({ event, confirm, status, created, moved }, night); // 11:30 p.m. on the 28th in Calgary
+assert.deepStrictEqual([due("2026-12-28"), due("2026-12-29"), due("2026-12-30"), due("2026-12-27"), due("2026-12-29", "asked"), due("2026-12-29", "yes"), due("2026-12-29", null, "cancelled")], [true, true, false, false, false, false, false]);
+assert.deepStrictEqual([due("2026-12-29", null, "open", "2026-12-28T05:30Z"), due("2026-12-29", null, "open", "2026-12-28T05:31Z"), due("2026-12-29", null, "open", undefined, 1)], [true, false, false]); // a full day to answer, and a moved request is never late
+const confirmTimes = new Function(appJs.match(/^function confirmTimes[^]*?^}/m)[0] + "return confirmTimes")();
+const took = (created, countedAt, x = {}) => ({ event: "2027-01-05", status: "open", created, countedAt, ...x }), sent = "2027-01-01T18:00Z", timed = rs => Object.values(confirmTimes(rs, new Date("2027-01-05T07:00Z")));
+assert.deepStrictEqual(timed([]), [0, null, 0, 0]);
+assert.deepStrictEqual(timed([took(sent, "2027-01-02T18:00Z"), took(sent, "2027-01-05T06:00Z"), took(sent, "2027-01-05T06:01Z"), took(sent, null)]).slice(2), [4, 2]); // up to midnight before pickup day is on time; later or never isn't
+assert.deepStrictEqual(timed([took("2027-01-04T07:00Z", "2027-01-05T07:00Z"), took(sent, "2027-01-01T20:00Z", { moved: 1 }), took(sent, null, { event: "2027-01-12" }), took(sent, null, { status: "cancelled", closed: "2027-01-02T00:00Z" })]), [2, 13, 0, 0]); // short notice, moved, not due and closed early aren't judged
 console.log("ok missed cards");
 
 // Flicking a singles card: which throws reach the request box (docs/singles/flick.js).

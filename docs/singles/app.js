@@ -47,6 +47,19 @@ function priceMath(c, ver) { return c.usd[ver] == null ? "No recent sales, so no
 const imgOf = (c, w = 300) => !c || !c.img ? null : /^tcg-\d+$/.test(c.img) ? `https://tcgplayer-cdn.tcgplayer.com/product/${c.img.slice(4)}_in_${w > 200 ? "1000x1000" : "400x400"}.jpg`
   : `https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/${c.img}.png?accountingTag=RB&fm=webp&q=80&w=${w}`;
 const haveOf = l => l.dropped ? 0 : l.have ?? (l.bring === false ? 0 : l.qty);
+// Pickup is today or tomorrow and the vendor hasn't confirmed their count. A card left blank on a confirmed request means they have it.
+const countDue = (r, now = new Date()) => r.status === "open" && !r.confirm && r.event >= calgaryDay(now) && r.event <= calgaryDay(now, 1);
+// Late only once the vendor has had a full day. A moved request is never late: the move clears their count, and we don't save when it happened.
+const countLate = (r, now = new Date()) => countDue(r, now) && !r.moved && now - new Date(r.created) >= 864e5;
+// How long a vendor usually takes to first confirm (the middle value, in hours), and how often that was by the day before pickup.
+// On time leaves out moved requests, ones sent with less than a full day to answer, and ones that closed or aren't due yet with no confirm.
+function confirmTimes(reqs, now = new Date()) {
+  const hours = reqs.filter(r => r.countedAt).map(r => (new Date(r.countedAt) - new Date(r.created)) / 36e5).sort((a, b) => a - b), m = hours.length >> 1;
+  const judged = reqs.filter(r => { const due = new Date(r.event + "T06:00Z"); // midnight in Calgary as pickup day starts
+    return !r.moved && due - new Date(r.created) >= 864e5 && (r.countedAt || (r.status === "open" ? now : r.closed ? new Date(r.closed) : 0) > due); });
+  return { n: hours.length, middle: hours.length ? (hours.length % 2 ? hours[m] : (hours[m - 1] + hours[m]) / 2) : null,
+    judged: judged.length, onTime: judged.filter(r => r.countedAt && new Date(r.countedAt) <= new Date(r.event + "T06:00Z")).length };
+}
 // Cards vendors didn't have, most players first. A player counts once per card, at their biggest gap, so asking again doesn't count twice.
 function missedCards(reqs) {
   const all = new Map();
@@ -283,12 +296,12 @@ const DEMO = (() => {
     async closeOrder(c, status, extra = {}) { const d = get(), o = byCode(d, c); Object.assign(o, extra, { status, closed: new Date().toISOString() }); put(d); },
     async markLine(c, n, bring) { const d = get(), o = byCode(d, c); o.lines.find(l => l.n === n).bring = bring; put(d); },
     async setHave(c, n, have) { const d = get(), l = byCode(d, c).lines.find(l => l.n === n); l.have = have; l.bring = have > 0; put(d); },
-    async askPlayer(c) { const d = get(), o = byCode(d, c); Object.assign(o, { confirm: "asked", askedAt: new Date().toISOString(), repliedAt: null }); put(d); },
+    async askPlayer(c) { const d = get(), o = byCode(d, c); Object.assign(o, { confirm: "asked", askedAt: new Date().toISOString(), countedAt: o.countedAt || new Date().toISOString(), repliedAt: null }); put(d); },
     async confirmPickup(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") Object.assign(o, { confirm: "yes", repliedAt: new Date().toISOString() }); put(d); },
     async addNote(c, note) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.note = [o.note, `${new Date().toLocaleDateString("en-CA", { month: "short", day: "numeric" })}: ${note.trim()}`].filter(Boolean).join("\n"); put(d); },
     async setVendorNote(c, note) { const d = get(); byCode(d, c).vendorNote = note.trim() || null; put(d); },
     async dropLine(c, n) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.lines.find(l => l.n === n).dropped = true; put(d); },
-    async noStock(c) { const d = get(), o = byCode(d, c); o.lines.forEach(l => { l.have = 0; l.bring = false; }); Object.assign(o, { status: "unfilled", confirm: "asked", closed: new Date().toISOString() }); put(d); },
+    async noStock(c) { const d = get(), o = byCode(d, c); o.lines.forEach(l => { l.have = 0; l.bring = false; }); Object.assign(o, { status: "unfilled", confirm: "asked", countedAt: o.countedAt || new Date().toISOString(), closed: new Date().toISOString() }); put(d); },
     async stock(vid) { return (get().stock || []).filter(r => r.vendorId === vid); },
     async saveStock(rs) { const d = get(); for (const r of [].concat(rs)) { d.stock = (d.stock || []).filter(x => !(x.vendorId === r.vendorId && x.id === r.id && x.ver === r.ver)); d.stock.push(r); } put(d); },
     async delStock(r) { const d = get(); d.stock = (d.stock || []).filter(x => !(x.vendorId === r.vendorId && x.id === r.id && x.ver === r.ver)); put(d); },
@@ -311,7 +324,7 @@ const SUPA = (() => {
     rules: rules.filter(r => r.vendor_id === v.id).sort((a, b) => a.position - b.position).map(r => ({ id: r.id, name: r.name, on: r.enabled, minQty: r.min_qty, pay: { type: r.pay_type, value: +r.pay_value },
       when: { minPrice: num(r.min_price), maxPrice: num(r.max_price), sets: r.sets, rarities: r.rarities, versions: r.versions } })) });
   const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, time: o.pickup_time, contact: o.contact, minPrice: o.min_price == null ? null : +o.min_price, note: o.note, vendorNote: o.vendor_note, moved: o.moved, status: o.status, closed: o.closed_at, created: o.created_at,
-    confirm: o.confirm, askedAt: o.asked_at, repliedAt: o.replied_at, paid: o.paid == null ? null : +o.paid,
+    confirm: o.confirm, askedAt: o.asked_at, countedAt: o.counted_at, repliedAt: o.replied_at, paid: o.paid == null ? null : +o.paid,
     lines: (o.order_lines || []).sort((a, b) => a.n - b.n).map(l => ({ n: l.n, id: l.card_id == null ? "bulk" : l.card_id, ver: l.ver, qty: l.qty, est: l.est == null ? null : +l.est, why: l.why, bring: l.bring, have: l.have, dropped: l.dropped, firm: l.firm })) });
   let vid = null;
   return {
