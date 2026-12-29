@@ -516,7 +516,7 @@ function chrome(active) {
     <a class="btn small" href="index.html#find">Find cards</a></div></header>${LIVE ? "" : '<div class="warn" style="margin:0;text-align:center">Preview: nothing here is sent anywhere yet. It saves only in this browser.</div>'}`);
   document.body.insertAdjacentHTML("beforeend", `<footer><div class="wrap cols">
     <div><h3>KFTCG Singles</h3><p>Trading cards at Kung Fu Tea Huntington. Local vendors list and sell these singles; Kung Fu Tea introduces you and hosts the meetup. We don't sell these cards, hold them or take payment.</p>
-    <p class="mute" style="color:#9aa89d;margin-top:10px">Card images and names © Riot Games. Riftbound is a trademark of Riot Games. This site isn't made or endorsed by Riot Games.</p></div>
+    <p class="mute" style="color:#9aa89d;margin-top:10px">Site design and text © 2026 Kung Fu Tea Calgary. Card images and names © Riot Games. Riftbound is a trademark of Riot Games. This site isn't made or endorsed by Riot Games.</p></div>
     <div><h3>Pages</h3>${links.map(([h, t]) => `<a href="${h}">${t}</a>`).join("<br>")}<br><a href="privacy.html">Privacy</a></div>
     <div><h3>Pickup</h3><p>${PLACE}</p><p>Questions: <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a></p><p>Updates: <a href="${DISCORD}" target="_blank" rel="noopener">KFT Discord</a></p></div></div></footer>`);
   $("#theme").onclick = e => toggleTheme(e.currentTarget);
