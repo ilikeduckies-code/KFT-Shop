@@ -58,6 +58,13 @@ assert.deepStrictEqual(timed([took(sent, "2027-01-02T18:00Z"), took(sent, "2027-
 assert.deepStrictEqual(timed([took("2027-01-04T07:00Z", "2027-01-05T07:00Z"), took(sent, "2027-01-01T20:00Z", { moved: 1 }), took(sent, null, { event: "2027-01-12" }), took(sent, null, { status: "cancelled", closed: "2027-01-02T00:00Z" })]), [2, 13, 0, 0]); // short notice, moved, not due and closed early aren't judged
 console.log("ok missed cards");
 
+// The shadow a singles card casts when another one glows (docs/singles/charge.js).
+import("data:text/javascript," + encodeURIComponent(require("fs").readFileSync(require("path").join(__dirname, "docs/singles/charge.js"), "utf8"))).then(({ shade }) => {
+  const s = shade({ left: 100, top: 100, right: 200, bottom: 200 }, 0, 150, .5), xs = s.map(p => p[0]);
+  assert.deepEqual([Math.min(...xs), Math.max(...xs), s.length], [100, 300, 6]); // only away from the light
+  assert.equal(shade({ left: -10, top: -10, right: 10, bottom: 10 }, 0, 0, .5).length, 4); // light right above: a ring all round
+  console.log("ok charge");
+}).catch(e => { console.error(e); process.exit(1); });
 // Flicking a singles card: which throws reach the request box (docs/singles/flick.js).
 import("data:text/javascript," + encodeURIComponent(require("fs").readFileSync(require("path").join(__dirname, "docs/singles/flick.js"), "utf8"))).then(({ lands, banked, turned, power }) => {
   const box = { left: 900, right: 1200, top: 100, bottom: 900 }, bar = { left: 0, right: 375, top: 750, bottom: 812 };

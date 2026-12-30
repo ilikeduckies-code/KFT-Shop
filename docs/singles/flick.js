@@ -27,17 +27,19 @@ export function lands(x, y, vx, vy, r, floor, pad = 30) {
 // Does a card that missed end up in box r after all, at (x, y)? Only if it was really thrown, not just dropped. onBar: it came down on the phone's bar, which is the box and the floor in one.
 export const banked = (x, y, thrown, r, onBar) => thrown >= MIN && (onBar || (x > r.left && x < r.right && y > r.top && y < r.bottom));
 
-// box(): the element to throw at. hold(on, over): a card was picked up / is over the box / was let go. add(id, ver): put it in the request. floor(): where dropped cards land. spot(): where good throws end up.
-export function flick(grid, { box, hold, add, floor, spot, calm }) {
-  let d = null;
+// box(): the element to throw at. hold(on, over): a card was picked up / is over the box / was let go. add(id, ver): put it in the request. floor(): where dropped cards land. spot(): where good throws end up. charge(): loads the glow for a wound-up card (charge.js).
+export function flick(grid, { box, hold, add, floor, spot, calm, charge }) {
+  let d = null, glow = null;
+  const faces = () => [...grid.querySelectorAll(".face:not(.lifted)"), box()];
   const visible = () => { const r = box().getBoundingClientRect(), y = v => clamp(v, 0, innerHeight); return { left: r.left, right: r.right, top: y(r.top), bottom: y(r.bottom) }; };
   const inside = r => d.px >= r.left && d.px <= r.right && d.py >= r.top && d.py <= r.bottom;
-  const place = (g, x, y, rot, s) => { g.style.transform = `translate(${x}px,${y}px) rotate(${rot}rad) scale(${s})`; };
+  const place = (g, x, y, rot, s) => { g._rot = rot; g._s = s; g.style.transform = `translate(${x}px,${y}px) rotate(${rot}rad) scale(${s})`; };
   // Calls tick(dt) for every 1/240 s that has passed, then draw(), until draw() returns true.
   const run = (tick, draw) => { let last = performance.now(); requestAnimationFrame(function step(now) { for (let t = clamp((now - last) / 1000, 0, .1); t > 0; t -= 1 / 240) tick(1 / 240); last = now; if (!draw()) requestAnimationFrame(step); }); };
 
   function lift() {
     clearTimeout(d.timer);
+    if (!calm && !glow) { glow = () => {}; charge().then(f => glow = f, () => glow = null); } // without it the card just spins
     const r = d.face.getBoundingClientRect(), g = d.ghost = document.createElement("div");
     g.className = "card flick"; g.append(d.face.cloneNode(true)); g.insertAdjacentHTML("beforeend", `<span class="tagv">${d.btn.querySelector(".mv").innerHTML}</span>`);
     g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`; g.style.transformOrigin = `${d.x0 - r.left}px ${d.y0 - r.top}px`; // turns around the finger
@@ -56,7 +58,7 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
       d.wind *= 1 - dt; if (calm) return;
       const p = power(d.wind), full = Math.round(d.rot / (2 * Math.PI)) * 2 * Math.PI; // wound up it whirls with the finger, otherwise it hangs
       d.spin += (150 * Math.max(0, 1 - 3 * p) * (clamp(speed()[0] * .0004, -.45, .45) + full - d.rot) + 8 * p * d.wind - 8 * d.spin) * dt; d.rot += d.spin * dt;
-    }, () => { if (d !== me) return true; hang(); });
+    }, () => { if (d !== me) return true; hang(); glow?.(d.ghost, power(d.wind), faces); });
   }
   // Grab a card that missed, `c`, where it is now, at whatever angle it lies.
   function regrab(e, g, c, card) {
@@ -82,7 +84,7 @@ export function flick(grid, { box, hold, add, floor, spot, calm }) {
     const { ghost: g, face, id, ver, spin, px, py, off, size: wh } = d, rot = Math.atan2(Math.sin(d.rot), Math.cos(d.rot)), r = visible(), p1 = power(d.wind), s = size(), v = speed(p1 ? 45 : 80).map(n => n * (1 + 1.5 * p1)), cos = Math.cos(rot), sin = Math.sin(rot);
     const p = [px + off[0] * cos - off[1] * sin, py + off[0] * sin + off[1] * cos], home = [d.x0 + off[0], d.y0 + off[1]]; // middle of the card, now and at rest
     let hit = !cancelled && (inside(r) || lands(...p, ...v, r, innerHeight));
-    d = null; hold(false);
+    d = null; hold(false); glow?.(g, 0, faces);
     let done = false;
     const end = () => { if (done) return; done = true; face._back = null; face.classList.remove("lifted"); if (hit) { add(id, ver); g.animate({ opacity: [1, 0] }, { duration: 120 }).onfinish = () => g.remove(); } else g.remove(); };
     const c = { p, v, rot, spin: spin + v[0] * .0012, s, size: wh }; // position, speed, angle, turning speed, scale
