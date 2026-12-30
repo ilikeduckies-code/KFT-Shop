@@ -60,6 +60,8 @@ function winner(offers, open, ends, now = new Date()) {
   const all = Object.values(open).reduce((a, b) => a + b, 0), best = offers.map(f => ({ f, n: offerSize(f, open) })).filter(x => x.n).sort((a, b) => b.n - a.n || a.f.at.localeCompare(b.f.at))[0];
   return best && (best.n === all || now >= new Date(ends)) ? best.f : null;
 }
+// A lost offer stays on the vendor's page for 3 days, or until the pickup day is over if that's sooner.
+const lostShown = (x, event, now = new Date()) => now - new Date(x.at) < 3 * 864e5 && event >= calgaryDay(now);
 // Pickup is today or tomorrow and the vendor hasn't confirmed their count. A card left blank on a confirmed request means they have it.
 const countDue = (r, now = new Date()) => r.status === "open" && !r.confirm && r.event >= calgaryDay(now) && r.event <= calgaryDay(now, 1);
 // Late only once the vendor has had a full day. A moved request is never late: the move clears their count, and we don't save when it happened.
@@ -299,13 +301,19 @@ const DEMO = (() => {
       const at = k.lines.find(x => x.of === l.n && !x.dropped && !x.released), firm = (d.stock || []).find(s => s.vendorId === v.id && s.id === l.id && s.ver === l.ver && s.price != null);
       if (at) at.have = at.qty += got; else k.lines.push({ n: k.lines.length + 1, of: l.n, id: l.id, ver: l.ver, qty: got, have: got, bring: true, est: firm ? firm.price : atLeast(cadOf(card(l.id), l.ver), v.minPrice), firm: !!firm }); }
     Object.assign(k, { confirm: "asked", askedAt: now, repliedAt: null }); };
+  // why: "all" or "more" (another vendor had all of the cards, or more of them), "gone" (the player or first vendor changed the request).
+  const lose = (o, fs, why, of) => { o.lost = [...(o.lost || []), ...fs.map(f => ({ vendorId: f.vendorId, at: new Date().toISOString(), why, of, lines: o.lines.filter(l => f.lines[l.n]).map(l => ({ id: l.id, ver: l.ver, qty: f.lines[l.n] })) }))]; };
   // Settles finished offers whenever the data is read. After the best offer wins, the next best get what's left of theirs.
   const settled = () => { const d = get(); let moved = false;
     for (const o of d.orders) { if (!(o.offers || []).length) continue;
-      if (!o.share || !o.confirm || !["open", "unfilled"].includes(o.status)) { o.offers = []; moved = true; continue; }
+      if (!o.share || !o.confirm || !["open", "unfilled"].includes(o.status)) { lose(o, o.offers, "gone"); o.offers = []; moved = true; continue; }
       o.offers = o.offers.filter(f => !(d.vendors.find(v => v.id === f.vendorId).away || []).includes(o.event));
-      for (let f; f = winner(o.offers, openMap(d, o), o.offersEnd);) { award(d, o, f); o.offers = o.offers.filter(x => x !== f); moved = true; }
-      if (new Date() >= new Date(o.offersEnd)) { o.offers = []; moved = true; } }
+      let why = "gone", of;
+      for (let f; f = winner(o.offers, openMap(d, o), o.offersEnd);) { const open = openMap(d, o), all = Object.values(open).reduce((a, b) => a + b, 0);
+        if (why === "gone") { of = all; why = offerSize(f, open) === all ? "all" : "more"; } // the first winner is the one who beat the rest
+        award(d, o, f); o.offers = o.offers.filter(x => x !== f); moved = true; }
+      const left = openMap(d, o), out = o.offers.filter(f => !offerSize(f, left));
+      if (out.length) { lose(o, out, why, of); o.offers = o.offers.filter(f => !out.includes(f)); moved = true; } }
     if (moved) put(d); return d; };
   return {
     async vendors() { return get().vendors.filter(v => v.active !== false).map(v => ({ away: [], ...v })); },
@@ -313,12 +321,12 @@ const DEMO = (() => {
       d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, time: o.otherDay ? o.time : null, contact: o.contact || null, minPrice: kind === "request" ? v.minPrice || null : null, note: o.note || null, share: !!o.share, status: "open", created: new Date().toISOString(),
         lines: o.lines.map((l, i) => ({ n: i + 1, id: l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, bring: true,
           ...(kind === "request" && (d.stock || []).some(s => s.vendorId === o.vendorId && s.id === l.id && s.ver === l.ver && s.out) ? { have: 0, bring: false } : {}) })) }); put(d); return code; },
-    async getOrder(c) { const d = settled(), o = byCode(d, String(c).replace(/-\d+$/, "")); return o ? { ...o, offers: undefined, offersEnd: (o.offers || []).length ? o.offersEnd : null,
+    async getOrder(c) { const d = settled(), o = byCode(d, String(c).replace(/-\d+$/, "")); return o ? { ...o, offers: undefined, lost: undefined, offersEnd: (o.offers || []).length ? o.offersEnd : null,
       others: claimsOn(d, o).filter(x => x.status !== "released").map(x => { const v = d.vendors.find(v => v.id === x.vendorId); return { code: x.code, vendorId: x.vendorId, vendor: v.name, socials: v.socials, reliable: v.reliable, minPrice: x.minPrice, status: x.status, confirm: x.confirm, vendorNote: x.vendorNote, lines: x.lines }; }), socials: (get().vendors.find(v => v.id === o.vendorId) || {}).socials, reliable: (get().vendors.find(v => v.id === o.vendorId) || {}).reliable, awayDays: (get().vendors.find(v => v.id === o.vendorId) || {}).away || [], away: ((get().vendors.find(v => v.id === o.vendorId) || {}).away || []).includes(o.event), hasEmail: !!o.email, email: undefined } : null; },
     async cancel(c) { const d = get(), o = byCode(d, c); if (!o) return; o.share = false; // ends the whole request, other vendors' cards too
       [o, ...claimsOn(d, o)].filter(x => x.status === "open").forEach(x => { x.status = "cancelled"; x.closed = new Date().toISOString(); }); put(d); },
     async move(c, iso) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { Object.assign(o, { event: iso, otherDay: false, time: null, moved: (o.moved || 0) + 1, confirm: null, askedAt: null, repliedAt: null });
-      o.offers = [];
+      lose(o, o.offers || [], "gone"); o.offers = [];
       // Claims were for the old night, so those cards open again once the first vendor recounts.
       claimsOn(d, o).filter(x => x.status === "open").forEach(x => { x.lines.forEach(l => { if (!l.dropped) Object.assign(l, { have: 0, bring: false, released: true }); }); Object.assign(x, { status: "cancelled", closed: new Date().toISOString() }); }); put(d); } },
     async forgetEmail(c) { const d = get(), o = byCode(d, c); if (o) { o.email = null; put(d); } },
@@ -335,6 +343,8 @@ const DEMO = (() => {
     async openCards(vid) { const d = settled(), v = d.vendors.find(v => v.id === vid);
       return d.orders.map((o, ref) => ({ ref, event: o.event, o })).filter(({ o }) => claimsOpen(o) && o.vendorId !== vid && !(v.away || []).includes(o.event))
         .map(({ ref, event, o }) => { const f = (o.offers || []).find(f => f.vendorId === vid); return { ref, event, held: f ? o.offersEnd : null, lines: o.lines.map(l => ({ n: l.n, id: l.id, ver: l.ver, want: openOf(l, claimsOn(d, o)), mine: f && f.lines[l.n] || 0 })).filter(l => l.want) }; }).filter(x => x.lines.length).sort((a, b) => a.event.localeCompare(b.event)); },
+    // Offers this vendor lost lately. Never says who won.
+    async lostOffers(vid) { return settled().orders.flatMap(o => (o.lost || []).filter(x => x.vendorId === vid && lostShown(x, o.event)).map(({ at, why, of, lines }) => ({ at, why, of, lines, event: o.event }))).sort((a, b) => b.at.localeCompare(a.at)); },
     // lines: { n: how many this vendor has }. All zeros takes the offer back. Answers "won", "held" or "back".
     async offer(vid, ref, lines) { const d = settled(), o = d.orders[ref], v = d.vendors.find(v => v.id === vid), open = o ? openMap(d, o) : {};
       if (!o || !claimsOpen(o) || o.vendorId === vid || (v.away || []).includes(o.event) || !Object.keys(lines).every(n => open[n])) throw new Error("This card isn't open anymore. Another vendor may have it");
@@ -622,6 +632,7 @@ function selfCheck() {
   { const keep = EVENTS; EVENTS = [{ iso: "2026-12-31", time: "6:30 p.m." }, { iso: "2027-01-24", time: "12:00 p.m." }]; const at = o => /DTSTART(.*)\r\nDTEND(.*)\r/.exec(calLinks({ kind: "request", ...o }).ics).slice(1).join();
     console.assert(at({ event: "2026-12-31" }) === ":20261231T183000,:20261231T193000" && at({ event: "2027-01-24" }) === ":20270124T120000,:20270124T130000" && at({ event: "2026-12-30", otherDay: true, time: "20:00" }) === ":20261230T200000,:20261230T210000"
       && at({ event: "2027-02-28" }) === ";VALUE=DATE:20270228,;VALUE=DATE:20270301", "calendar times"); EVENTS = keep; }
+  { const x = { at: "2027-01-02T18:00Z" }, at = t => new Date(t); console.assert(lostShown(x, "2027-01-08", at("2027-01-05T17:59Z")) && !lostShown(x, "2027-01-08", at("2027-01-05T18:00Z")) && lostShown(x, "2027-01-03", at("2027-01-04T05:59Z")) && !lostShown(x, "2027-01-03", at("2027-01-04T06:00Z")), "lost offers clear after 3 days or after the pickup day"); }
   const fake = { id: 1, s: "RAD", r: "Rare", usd: { N: 10 } }, cheap = { id: 2, s: "OGN", r: "Common", usd: { N: 0.1 } };
   const keep = DATA; DATA = { rate: { usdcad: 1.5 }, cards: [] };
   try {

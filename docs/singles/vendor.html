@@ -49,12 +49,13 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 @media (max-width:700px){.openreq summary{grid-template-columns:1fr auto}.openreq summary b,.openreq summary .pill{grid-column:1/-1}}
 .everyone{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:20px 28px;margin:14px 0 18px}.everyone h4{margin:0 0 8px}.box .vs-facts dd{overflow-wrap:anywhere;min-width:0}
 @media (max-width:700px){.rule{grid-template-columns:1fr}}
+.outbid>div{border-left:3px solid var(--line);padding:4px 0 4px 14px;margin-bottom:14px;max-width:70ch}.outbid p{margin:2px 0}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=e5faa5ae"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=946d4e01"></script>
 <script>
 chrome("vendor.html");
-let d = { requests: [], sells: [], open: [] }, me = null, admin = null, pick = "", tab = "requests", sel = new Set();
+let d = { requests: [], sells: [], open: [], lost: [] }, me = null, admin = null, pick = "", tab = "requests", sel = new Set();
 const flash = t => { const s = $("#saved"); if (s) s.textContent = t; };
 // Settings, buy list and rules save together, half a second after the last change.
 const notifyText = v => [].concat(v.notify || []).map(k => k === "email" ? "an email" : "a Discord message").join(" and ");
@@ -91,8 +92,8 @@ async function start() {
     if (!me) return signIn();
     if (me.notVendor) { $("#app").innerHTML = `<div class="signin"><h1>Not a vendor yet</h1><p class="lead" style="font-size:17px">${esc(me.notVendor)} isn't linked to a vendor. Email <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a>.</p><button class="btn ghost" id="out">Sign out</button></div>`; $("#out").onclick = () => API.signOut().then(signIn); return; }
     // A failed admin check only hides the owner's tab, never the vendor's own page.
-    const [, all, everyone, open] = await Promise.all([loadCards(), API.myOrders(me.id), API.adminVendors().catch(e => (console.error(e), null)), API.openCards(me.id)]);
-    admin = everyone; d.open = open;
+    const [, all, everyone, open, lost] = await Promise.all([loadCards(), API.myOrders(me.id), API.adminVendors().catch(e => (console.error(e), null)), API.openCards(me.id), API.lostOffers(me.id)]);
+    admin = everyone; d.open = open; d.lost = lost;
     d.requests = all.filter(o => o.kind === "request"); d.sells = all.filter(o => o.kind === "sell");
     render();
   } catch (e) { $("#app").innerHTML = `<p class="warn">${esc(oops(e))}</p>`; }
@@ -161,7 +162,7 @@ function requests() {
 }
 /* ---- Open cards: what other vendors don't have. The vendor with the most of them gets the sale ---- */
 const openC = () => d.open.reduce((n, o) => n + o.lines.reduce((m, l) => m + l.want, 0), 0);
-const reload = async () => { const [all, open] = await Promise.all([API.myOrders(me.id), API.openCards(me.id)]); d.requests = all.filter(o => o.kind === "request"); d.sells = all.filter(o => o.kind === "sell"); d.open = open; };
+const reload = async () => { const [all, open, lost] = await Promise.all([API.myOrders(me.id), API.openCards(me.id), API.lostOffers(me.id)]); d.requests = all.filter(o => o.kind === "request"); d.sells = all.filter(o => o.kind === "sell"); d.open = open; d.lost = lost; };
 function openTab() {
   const when = t => new Date(t).toLocaleString("en-CA", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "Etc/GMT+6" }); // Calgary is UTC-6 all year
   $("#pane").innerHTML = `<h2>Open cards</h2><p class="note" style="max-width:64ch;margin-bottom:16px">Players asked for these and their vendor doesn't have them. <b>Have every card on the list? The sale is yours right away.</b> If you have some of them, your offer is held for up to 12 hours, then the vendor with the most cards gets the sale. Offer only what you have in hand and can bring that night.</p>
@@ -170,7 +171,10 @@ function openTab() {
       ${mine ? `<p><span class="pill wait">Your offer: ${mine} of ${n}. Held until ${when(o.held)}</span></p>` : ""}
       <table><tbody>${o.lines.map(l => { const c = cardOr(l.id); return `<tr><td style="width:92px"><label class="have">Have<input type="number" data-n="${l.n}" min="0" max="${l.want}" value="${Math.min(l.want, l.mine)}" aria-label="How many you have of ${esc(label(c))}"></label></td><td>${thumb(c)}</td><td style="white-space:normal">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no} · market ${cadOf(c, l.ver) == null ? "—" : money(cadOf(c, l.ver))}</span></td><td class="num">of ${l.want}</td></tr>`; }).join("")}</tbody></table>
       <div class="askrow"><button class="btn small" data-all="1">I have ${n === 1 ? "it" : `all ${n}`}</button>${n > 1 ? `<button class="btn ghost small" data-some="1" disabled></button>` : ""}${mine ? `<button class="btn ghost small" data-undo="1" style="margin-left:auto">Take back my offer</button>` : ""}</div></div>`; }).join("")
-    || '<p class="empty" style="padding:30px 0">No open cards right now. You only see nights you\'re coming to.</p>'}`;
+    || '<p class="empty" style="padding:30px 0">No open cards right now. You only see nights you\'re coming to.</p>'}
+    ${d.lost.length ? `<h2 style="margin-top:36px">Outbid (${d.lost.length})</h2><p class="note" style="max-width:64ch;margin-bottom:12px">You don't need to bring these. They clear on their own after 3 days, or once the night is over.</p>
+    <div class="outbid">${d.lost.map(x => { const n = x.lines.reduce((s, l) => s + l.qty, 0), c = k => `${k} card${k === 1 ? "" : "s"}`;
+      return `<div><b>${{ all: `Another vendor had ${x.of === 1 ? "the card" : `all ${c(x.of)}`}`, more: "Another vendor had more of the cards, or offered first" }[x.why] || "The player doesn't need these anymore"}</b><p>You offered ${x.of ? `${n} of ${x.of}` : c(n)}: ${x.lines.map(l => `${l.qty}× ${esc(nameOf(l.id))}${l.ver === "F" ? " (foil)" : ""}`).join(", ")}</p><small class="mute">For ${fmtDate(new Date(x.event + "T12:00"))}</small></div>`; }).join("")}</div>` : ""}`;
   const counts = box => Object.fromEntries($$("input", box).map(i => [i.dataset.n, Math.max(0, Math.min(+i.max, Math.round(+i.value) || 0))]));
   const some = box => { const b = $("[data-some]", box); if (!b) return; const n = Object.values(counts(box)).reduce((a, x) => a + x, 0); b.disabled = !n; b.textContent = n ? `Offer ${n} card${n === 1 ? "" : "s"}` : "Or set how many you have"; };
   $$("#pane .box").forEach(some);
