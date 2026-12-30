@@ -65,6 +65,7 @@ html.smashing :is(.ticker,.hero>.copy,.stage .tag,.stage .ctrl,.credit,section>.
 .fan.next:hover,.fan.prev:hover{opacity:.5;filter:grayscale(.2) blur(.5px)}.arr:hover{background:var(--g)}}
 .tag{position:absolute;right:0;bottom:2%;z-index:3;background:var(--night);color:var(--cream);padding:12px 16px;font:500 13px/1.3 Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;max-width:250px}
 .tag b{display:block;font-size:15px;letter-spacing:.02em;color:#fff;margin-top:4px}
+.rhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 /* Flick a card into the request (flick.js) */
 .grid :is(.face,.vers button){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}@media (hover:hover) and (pointer:fine){.grid .face:has(~.vers button:not(:disabled)){cursor:grab}}
 .grid .face.lifted{opacity:.25}html.holding,html.holding *{cursor:grabbing!important}
@@ -160,7 +161,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
       <div class="more"><button class="btn" id="more" hidden>Show more</button></div>
     </div>
     <aside class="panel" id="panel" aria-label="Your request">
-      <h3>Your request</h3>
+      <div class="rhead"><h3>Your request</h3><button class="link" type="button" id="clearTop" hidden>Clear all</button></div>
       <div id="lines"><p class="empty">Tap a price to add a card.</p></div>
       <div class="total"><span>Estimate</span><span id="total">$0.00</span></div>
       <p class="note">Today's market estimate. It updates daily until pickup, and the vendor sets the final price at the table. <a href="pricing.html">How prices work</a></p>
@@ -464,12 +465,18 @@ function draw() {
   $("#total").textContent = money(tot);
   $$("#grid .vers button").forEach(b => { const l = req.find(r => r.id === +b.closest(".card").dataset.id && r.ver === b.dataset.v); b.classList.toggle("added", !!l); if (l) b.dataset.n = l.qty; });
   $("#big").hidden = tot < 100;
+  topClear();
   $("#mbar").hidden = !all; $("#mbarN").textContent = `${all} card${all === 1 ? "" : "s"} · ${bad ? `${bad} not sold by ${v.name}` : money(tot)}`;
 }
+// A second "Clear all" by the heading, only while the one under the list is too far down to see without scrolling.
+function topClear() { const p = $("#panel"), foot = PHONE.matches ? 0 : $("#foot").offsetHeight, end = $("#clear"); $("#clearTop").hidden = !end || end.getBoundingClientRect().bottom - p.getBoundingClientRect().top + p.scrollTop <= Math.min(p.clientHeight, innerHeight) - foot; }
+addEventListener("resize", topClear);
+function clearAll() { const ls = $$("#lines .line"), old = req.slice(); let n = ls.length;
+  const end = () => { req = req.filter(r => !old.includes(r)); keepCart(); draw(); }; // a card added while the list drains stays
+  if (!n) return end(); ls.forEach((l, k) => setTimeout(() => collapse(l, () => --n || end()), CALM ? 0 : k * 45)); }
+$("#clearTop").onclick = clearAll;
 $("#lines").onclick = e => {
-  if (e.target.id === "clear") { const ls = $$("#lines .line"); let n = ls.length;
-    const end = () => { req = []; keepCart(); draw(); $$(".vers .added").forEach(b => b.classList.remove("added")); };
-    if (!n) return end(); ls.forEach((l, k) => setTimeout(() => collapse(l, () => --n || end()), CALM ? 0 : k * 45)); return; }
+  if (e.target.id === "clear") return clearAll();
   const x = e.target.closest("[data-x]"); if (x) { const r = req[x.dataset.x]; collapse(x.closest(".line"), () => { req.splice(req.indexOf(r), 1); keepCart(); draw(); }); return; }
   const b = e.target.closest("[data-d]"); if (!b) return;
   const r = req[b.dataset.i]; r.qty += +b.dataset.d;
