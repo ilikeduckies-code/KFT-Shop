@@ -1,7 +1,7 @@
 // Pick up a card from the list and drag or flick it into the request box. Mouse: grab and throw. Touch: hold briefly, then flick (so normal scrolling still works).
 // Cards have weight: they swing from the finger, and a slow or badly aimed flick falls to the bottom of the window, rocks, wiggles and hops back. A real throw that bounces into the box still counts.
 // A card that missed can be grabbed again, in the air, on the ground or on its way back.
-// Swinging the card in circles winds it up: it whirls on the finger and leaves up to 2.5 times as fast. The wind-up fades within a second or so of stopping.
+// Swinging the card in circles winds it up: it whirls on the finger and leaves up to 3 times as fast. The wind-up fades within a second or so of stopping.
 // Starting on a price button throws that version; starting on the picture throws the first version that has a price.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HOLD = 200, SLOP = 8, MIN = 800; // ms before touch picks up; px of wobble allowed; px/s toward the box that counts as a flick
@@ -10,6 +10,7 @@ const GLIDE = 1500, FALL = 2600; // px/s²: a good throw glides, a bad one drops
 // Winding up: `w` is how far the finger has turned lately (radians, + is clockwise). turned() is the turn from one stretch of the path to the next; a sharp reversal is a shake, not a circle.
 export const turned = (ax, ay, bx, by) => { const a = Math.atan2(ax * by - ay * bx, ax * bx + ay * by); return Math.abs(a) > 2 ? 0 : a; };
 export const power = w => clamp((Math.abs(w) - 4) / 8, 0, 1); // the curve of a normal flick is well under 4
+export const heat = w => clamp((Math.abs(w) - 4) / 16, 0, 1); // how charged it looks (charge.js): keeps climbing after power is full, to about 3 turns a second
 
 // Does a card thrown from (x, y) at (vx, vy) reach box r before it sinks to `floor`?
 export function lands(x, y, vx, vy, r, floor, pad = 30) {
@@ -58,7 +59,7 @@ export function flick(grid, { box, hold, add, floor, spot, calm, charge }) {
       d.wind *= 1 - dt; if (calm) return;
       const p = power(d.wind), full = Math.round(d.rot / (2 * Math.PI)) * 2 * Math.PI; // wound up it whirls with the finger, otherwise it hangs
       d.spin += (150 * Math.max(0, 1 - 3 * p) * (clamp(speed()[0] * .0004, -.45, .45) + full - d.rot) + 8 * p * d.wind - 8 * d.spin) * dt; d.rot += d.spin * dt;
-    }, () => { if (d !== me) return true; hang(); glow?.(d.ghost, power(d.wind), faces); });
+    }, () => { if (d !== me) return true; hang(); glow?.(d.ghost, heat(d.wind), faces); });
   }
   // Grab a card that missed, `c`, where it is now, at whatever angle it lies.
   function regrab(e, g, c, card) {
@@ -76,12 +77,12 @@ export function flick(grid, { box, hold, add, floor, spot, calm, charge }) {
   const size = () => 1.04 + .1 * power(d.wind);
   function move() {
     const x = d.px - d.bend[0], y = d.py - d.bend[1];
-    if (Math.hypot(x, y) > 12) { if (d.way) d.wind = clamp(d.wind + turned(...d.way, x, y), -16, 16); d.way = [x, y]; d.bend = [d.px, d.py]; }
+    if (Math.hypot(x, y) > 12) { if (d.way) d.wind = clamp(d.wind + turned(...d.way, x, y), -24, 24); d.way = [x, y]; d.bend = [d.px, d.py]; }
     hang();
     const over = inside(visible()); if (over !== d.over) hold(true, d.over = over);
   }
   function release(cancelled) {
-    const { ghost: g, face, id, ver, spin, px, py, off, size: wh } = d, rot = Math.atan2(Math.sin(d.rot), Math.cos(d.rot)), r = visible(), p1 = power(d.wind), s = size(), v = speed(p1 ? 45 : 80).map(n => n * (1 + 1.5 * p1)), cos = Math.cos(rot), sin = Math.sin(rot);
+    const { ghost: g, face, id, ver, spin, px, py, off, size: wh } = d, rot = Math.atan2(Math.sin(d.rot), Math.cos(d.rot)), r = visible(), p1 = power(d.wind), top = clamp(heat(d.wind) * 2 - 1, 0, 1), s = size(), v = speed(p1 ? 45 : 80).map(n => n * (1 + 1.5 * p1 + .5 * top)), cos = Math.cos(rot), sin = Math.sin(rot);
     const p = [px + off[0] * cos - off[1] * sin, py + off[0] * sin + off[1] * cos], home = [d.x0 + off[0], d.y0 + off[1]]; // middle of the card, now and at rest
     let hit = !cancelled && (inside(r) || lands(...p, ...v, r, innerHeight));
     d = null; hold(false); glow?.(g, 0, faces);

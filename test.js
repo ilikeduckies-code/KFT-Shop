@@ -59,14 +59,15 @@ assert.deepStrictEqual(timed([took("2027-01-04T07:00Z", "2027-01-05T07:00Z"), to
 console.log("ok missed cards");
 
 // The shadow a singles card casts when another one glows (docs/singles/charge.js).
-import("data:text/javascript," + encodeURIComponent(require("fs").readFileSync(require("path").join(__dirname, "docs/singles/charge.js"), "utf8"))).then(({ shade }) => {
+import("data:text/javascript," + encodeURIComponent(require("fs").readFileSync(require("path").join(__dirname, "docs/singles/charge.js"), "utf8"))).then(({ shade, stage }) => {
+  assert.deepEqual([0, .1, .4, .69, .7, 1].map(stage), [0, 1, 2, 2, 3, 3]);
   const s = shade({ left: 100, top: 100, right: 200, bottom: 200 }, 0, 150, .5), xs = s.map(p => p[0]);
   assert.deepEqual([Math.min(...xs), Math.max(...xs), s.length], [100, 300, 6]); // only away from the light
   assert.equal(shade({ left: -10, top: -10, right: 10, bottom: 10 }, 0, 0, .5).length, 4); // light right above: a ring all round
   console.log("ok charge");
 }).catch(e => { console.error(e); process.exit(1); });
 // Flicking a singles card: which throws reach the request box (docs/singles/flick.js).
-import("data:text/javascript," + encodeURIComponent(require("fs").readFileSync(require("path").join(__dirname, "docs/singles/flick.js"), "utf8"))).then(({ lands, banked, turned, power }) => {
+import("data:text/javascript," + encodeURIComponent(require("fs").readFileSync(require("path").join(__dirname, "docs/singles/flick.js"), "utf8"))).then(({ lands, banked, turned, power, heat }) => {
   const box = { left: 900, right: 1200, top: 100, bottom: 900 }, bar = { left: 0, right: 375, top: 750, bottom: 812 };
   assert.ok(lands(170, 240, 2000, 0, box, 900) && lands(170, 700, 2000, -200, box, 900) && lands(100, 300, 50, 1200, bar, 812)); // good throws, computer and phone
   for (const [vx, vy] of [[700, 0], [-2000, 0], [0, 2000], [900, -3000]]) assert.ok(!lands(170, 240, vx, vy, box, 900)); // slow, away, down, too steep
@@ -77,5 +78,6 @@ import("data:text/javascript," + encodeURIComponent(require("fs").readFileSync(r
   const circle = n => Array.from({ length: n * 24 }, (_, i) => [80 * Math.cos(i * Math.PI / 12), 80 * Math.sin(i * Math.PI / 12)]);
   assert.ok(power(swing(circle(2))) === 1 && power(swing(circle(2).reverse())) === 1); // two quick circles, either way round, are a full wind-up
   assert.ok(power(swing(circle(.5))) === 0 && power(swing([0, 90, 0, 90, 0, 90, 0].map((x, i) => [x, i * 3]))) === 0); // a curved flick or a shake is not
+  assert.ok(heat(swing(circle(.5))) === 0 && heat(12) === .5 && heat(-20) === 1); // full throw power is only halfway up the glow
   console.log("ok flick");
 });
