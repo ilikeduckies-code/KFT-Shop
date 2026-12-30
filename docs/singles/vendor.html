@@ -46,6 +46,9 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 .order button{display:block;width:30px;height:28px;border:1px solid var(--g3);background:var(--paper);cursor:pointer;margin-bottom:4px}
 .pull td{font-size:14px}
 .openreq details{border:1px solid var(--line);margin-bottom:8px;padding:12px 16px;background:var(--paper)}.openreq summary{cursor:pointer;display:grid;grid-template-columns:2fr 1.2fr 1fr .7fr 2fr;gap:6px 14px;align-items:center}.openreq summary .pill{justify-self:start;margin:0}.openreq summary span{overflow-wrap:anywhere;min-width:0}.openreq details p{margin:10px 0 4px}
+.openreq summary .rn{grid-column:1/-1;font-size:14px;background:var(--cream);padding:6px 10px;white-space:pre-line}.openreq summary .rn b{color:var(--g3)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:16px 0}.stats div{border:1px solid var(--line);background:var(--paper);padding:12px 14px;font-size:13px;color:var(--mute)}.stats b{display:block;font:500 26px/1.2 Oswald,sans-serif;color:var(--g3)}
+.todo{margin:0;padding:0;list-style:none}.todo li{border-left:4px solid var(--ember);background:var(--cream);padding:10px 14px;margin-bottom:6px}.todo small{display:block;color:var(--mute);font-size:13px}
 @media (max-width:700px){.openreq summary{grid-template-columns:1fr auto}.openreq summary b,.openreq summary .pill{grid-column:1/-1}}
 .everyone{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:20px 28px;margin:14px 0 18px}.everyone h4{margin:0 0 8px}.box .vs-facts dd{overflow-wrap:anywhere;min-width:0}
 @media (max-width:700px){.rule{grid-template-columns:1fr}}
@@ -53,10 +56,10 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 .outbid>div{border-left:3px solid var(--line);padding:4px 0 4px 14px;margin-bottom:14px;max-width:70ch}.outbid p{margin:2px 0}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=f76e16b9"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=33e7d353"></script>
 <script>
 chrome("vendor.html");
-let d = { requests: [], sells: [], open: [], lost: [] }, me = null, admin = null, pick = "", tab = "requests", sel = new Set();
+let d = { requests: [], sells: [], open: [], lost: [] }, me = null, admin = null, adminAt = null, pick = "", tab = "requests", sel = new Set();
 const flash = t => { const s = $("#saved"); if (s) s.textContent = t; };
 // Settings, buy list and rules save together, half a second after the last change.
 const notifyText = v => [].concat(v.notify || []).map(k => k === "email" ? "an email" : "a Discord message").join(" and ");
@@ -94,7 +97,7 @@ async function start() {
     if (me.notVendor) { $("#app").innerHTML = `<div class="signin"><h1>Not a vendor yet</h1><p class="lead" style="font-size:17px">${esc(me.notVendor)} isn't linked to a vendor. Email <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a>.</p><button class="btn ghost" id="out">Sign out</button></div>`; $("#out").onclick = () => API.signOut().then(signIn); return; }
     // A failed admin check only hides the owner's tab, never the vendor's own page.
     const [, all, everyone, open, lost] = await Promise.all([loadCards(), API.myOrders(me.id), API.adminVendors().catch(e => (console.error(e), null)), API.openCards(me.id), API.lostOffers(me.id)]);
-    admin = everyone; d.open = open; d.lost = lost;
+    admin = everyone; adminAt = new Date(); d.open = open; d.lost = lost;
     d.requests = all.filter(o => o.kind === "request"); d.sells = all.filter(o => o.kind === "sell");
     render();
   } catch (e) { $("#app").innerHTML = `<p class="warn">${esc(oops(e))}</p>`; }
@@ -457,30 +460,51 @@ function everyone() {
   const facts = rows => `<dl class="vs-facts">${rows.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x || "Not set")}</dd>`).join("")}</dl>`;
   const took = h => h < 1 ? "Under an hour" : h < 47.5 ? `${Math.round(h)} hour${Math.round(h) === 1 ? "" : "s"}` : `${+(h / 24).toFixed(1)} days`;
   const timing = v => { const t = confirmTimes(v.reqs); return [["Usually confirms in", t.n ? `${took(t.middle)} (${t.n} request${t.n === 1 ? "" : "s"})` : "No confirms yet"], ["Confirmed on time", t.judged ? `${t.onTime} of ${t.judged}` : "None due yet"]]; };
+  // Cards no vendor has yet, while other vendors can still offer them. Cards won from open cards are requests of their own that point back at the first one.
+  const wins = r => r.ref ? admin.flatMap(v => v.reqs.filter(x => x.parent === r.ref).map(x => ({ ...x, v }))) : [], missing = r => r.seeking ? r.lines.reduce((n, l) => n + openOf(l, wins(r)), 0) : 0;
   const shown = admin.filter(v => !pick || v.id === pick), today = calgaryDay();
-  const reqs = shown.flatMap(v => v.reqs.map(r => ({ ...r, v }))).sort((a, b) => a.event.localeCompare(b.event)), open = reqs.filter(r => r.status === "open");
+  const reqs = shown.flatMap(v => v.reqs.map(r => ({ ...r, v }))).sort((a, b) => a.event.localeCompare(b.event)), open = reqs.filter(r => r.status === "open" || missing(r));
   // Cards not in stock: what the vendor counted or marked out. A card nobody has counted yet isn't short.
-  const short = reqs.filter(shortOf).reverse(), sum = (rs, f) => rs.reduce((n, r) => n + f(r), 0), cards = n => `${n} card${n === 1 ? "" : "s"}`;
-  const waiting = open.filter(r => !r.confirm).length, late = open.filter(r => countLate(r)).length, reqN = n => `${n} open request${n === 1 ? "" : "s"}`;
-  const where = r => r.event < today ? "Pickup day passed, not closed" : (r.v.away || []).includes(r.event) ? "Vendor away that day" : r.confirm === "yes" ? "Player confirmed" : r.confirm === "asked" ? "Waiting on player" : countDue(r) ? `${countLate(r) ? "Late" : r.moved ? "Moved by the player" : "Short notice"}: no count yet, pickup ${r.event === today ? "today" : "tomorrow"}` : "Waiting on vendor";
-  const row = r => `<details><summary><b>${pickupText(r) || fmtDate(new Date(r.event + "T12:00"))}</b><span>${esc(r.nickname)}</span><span>${esc(r.v.name)}</span><span>${money(brought(r))}</span><span class="pill ${r.event >= today && r.confirm === "yes" ? "ok" : "wait"}">${where(r)}</span></summary>
-    <p class="mute">Sent ${day(r.created)}${r.contact ? ` · ${r.contact === "none" ? "Chose no messages" : "Talks on " + esc(contactName(r.contact))}` : ""}${r.moved ? " · Moved by the player" : ""}</p>
+  const short = reqs.filter(r => !r.parent && shortOf(r)).reverse(), sum = (rs, f) => rs.reduce((n, r) => n + f(r), 0), cards = n => `${n} card${n === 1 ? "" : "s"}`;
+  const waiting = open.filter(r => !r.confirm).length, reqN = n => `${n} open request${n === 1 ? "" : "s"}`;
+  const stamp = t => new Date(t).toLocaleString("en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Etc/GMT+6" }), hours = t => (Date.now() - new Date(t)) / 36e5; // Calgary is UTC-6 all year
+  const night = r => fmtDate(new Date(r.event + "T12:00")), soon = r => r.event === today ? "today" : r.event === calgaryDay(new Date(), 1) ? "tomorrow" : "";
+  // What the owner may need to chase, worst first. Empty when nothing is wrong.
+  const chase = r => { const n = missing(r), who = r.v.name;
+    if (r.event < today) return r.status === "open" ? [`Pickup day has passed. Ask ${who} to mark it Completed or No-show.`] : [];
+    return [r.status === "open" && (r.v.away || []).includes(r.event) && `${who} isn't coming that night, so the player needs to pick another one.`,
+      r.status === "open" && !r.confirm && (soon(r) ? `${who} hasn't counted yet and pickup is ${soon(r)}${r.moved ? " (the player moved it)" : countLate(r) ? "" : " (sent less than a day ago)"}.` : !r.moved && hours(r.created) >= 24 && `${who} hasn't counted yet, ${took(hours(r.created))} after it was sent.`),
+      n && soon(r) && `${cards(n)} still ${n === 1 ? "has" : "have"} no vendor and pickup is ${soon(r)}.`,
+      r.status === "open" && !r.confirm && alerts(r.v) !== "On" && `${who}'s Discord alerts aren't working, so they may not know about it.`].filter(Boolean); };
+  const todo = open.map(r => [r, chase(r)]).filter(([, w]) => w.length);
+  const notes = r => [[esc(r.nickname), r.note], [esc(r.v.name), r.vendorNote]].filter(([, t]) => t).map(([who, t]) => `<span class="rn"><b>${who}:</b> ${esc(t)}</span>`).join("");
+  const elsewhere = r => { const w = wins(r).filter(x => ["open", "done"].includes(x.status)), n = missing(r); return [...w.map(x => `${esc(x.v.name)} is bringing ${x.lines.reduce((s, l) => s + haveOf(l), 0)}`), n && `${cards(n)} still open to other vendors${r.offers ? `, ${r.offers} offer${r.offers === 1 ? "" : "s"} waiting until ${stamp(r.offersEnd)}` : ", no offers yet"}`].filter(Boolean).join(" · "); };
+  const byNight = [...new Set(open.map(r => r.event))].map(e => open.filter(r => r.event === e)), week = t => t && hours(t) < 168, done = reqs.filter(r => r.status === "done" && week(r.closed));
+  const stats = [[open.length, "Open requests"], [waiting, "Waiting on the vendor"], [open.filter(r => r.status === "open" && r.confirm === "asked").length, "Waiting on the player"], [open.filter(r => r.confirm === "yes").length, "Player confirmed"],
+    [sum(open, missing), "Cards with no vendor yet"], [money(sum(open, brought)), "Open requests, estimate"], [reqs.filter(r => !r.parent && week(r.created)).length, "New in the last 7 days"], [money(sum(done, r => r.paid ?? brought(r))), `From ${done.length} completed in 7 days`]];
+  const where = r => r.status !== "open" ? "Looking for another vendor" : r.event < today ? "Pickup day passed, not closed" : (r.v.away || []).includes(r.event) ? "Vendor away that day" : r.confirm === "yes" ? "Player confirmed" : r.confirm === "asked" ? "Waiting on player" : countDue(r) ? `${countLate(r) ? "Late" : r.moved ? "Moved by the player" : "Short notice"}: no count yet, pickup ${r.event === today ? "today" : "tomorrow"}` : "Waiting on vendor";
+  const row = r => `<details><summary><b>${pickupText(r) || fmtDate(new Date(r.event + "T12:00"))}</b><span>${esc(r.nickname)}</span><span>${esc(r.v.name)}</span><span>${money(brought(r))}</span><span class="pill ${r.event >= today && r.confirm === "yes" ? "ok" : "wait"}">${where(r)}</span>${notes(r)}</summary>
+    <p class="mute">Sent ${stamp(r.created)}${r.countedAt ? ` · Vendor counted ${stamp(r.countedAt)}` : ` · Waiting ${took(hours(r.created)).toLowerCase()}`}${r.repliedAt ? ` · Player replied ${stamp(r.repliedAt)}` : r.confirm === "asked" && r.askedAt ? ` · Asked the player ${stamp(r.askedAt)}` : ""}${r.parent ? " · From open cards" : ""}${r.contact ? ` · ${r.contact === "none" ? "Chose no messages" : "Talks on " + esc(contactName(r.contact))}` : ""}${r.moved ? " · Moved by the player" : ""}</p>${elsewhere(r) ? `<p><b>${elsewhere(r)}</b></p>` : ""}
     <table><tbody>${r.lines.map(l => `<tr><td class="${l.dropped ? "no" : ""}">${esc(nameOf(l.id))} <span class="mute">${VER[l.ver]}</span></td><td class="num">${l.dropped ? "Removed by player" : `${haveOf(l)} of ${l.qty}`}</td></tr>`).join("")}</tbody></table></details>`;
   const shortRow = r => `<details><summary><b>${fmtDate(new Date(r.event + "T12:00"))}</b><span>${esc(r.nickname)}</span><span>${esc(r.v.name)}</span><span>${money(r.lines.reduce((n, l) => n + (l.dropped ? 0 : (l.est || 0) * (l.qty - haveOf(l))), 0))}</span><span><b>${shortOf(r)} of ${cards(r.lines.reduce((n, l) => n + (l.dropped ? 0 : l.qty), 0))}</b> <span class="mute">${STATUS[r.status]}</span></span></summary>
     <table><tbody>${r.lines.filter(l => !l.dropped && haveOf(l) < l.qty).map(l => `<tr><td>${esc(nameOf(l.id))} <span class="mute">${VER[l.ver]}</span></td><td class="num">${l.qty - haveOf(l)} of ${l.qty} not in stock</td></tr>`).join("")}</tbody></table></details>`;
   const missed = missedCards(short), missedRow = m => { const c = card(m.id), p = c && cadOf(c, m.ver); return `<tr><td style="white-space:normal">${esc(nameOf(m.id))}<br><span class="mute">${VER[m.ver]}${c ? " · " + esc(setLine(c)) : ""}</span></td><td class="num">${m.players}</td><td class="num">${m.copies}</td><td class="num">${p == null ? "—" : money(p)}</td></tr>`; };
   $("#pane").innerHTML = `<label for="pick" style="margin-top:0">Vendor</label><select id="pick" style="max-width:320px"><option value="">All vendors</option>${admin.map(v => `<option value="${esc(v.id)}"${v.id === pick ? " selected" : ""}>${esc(v.name)} (${v.reqs.filter(r => r.status === "open").length} open)</option>`).join("")}</select>
-    <p class="note">Only you can see this tab. It's as of when you opened the page.</p>
-    <h2 style="margin-top:28px">Open requests (${open.length})</h2>${late ? `<p class="warn">${reqN(late)} for today or tomorrow, and the vendor hasn't confirmed what they have after a full day. Short-notice and moved requests aren't included.</p>` : ""}<div class="openreq">${open.map(row).join("") || '<p class="empty">No open requests.</p>'}</div>
+    <p class="note">Only you can see this tab. As of ${stamp(adminAt)} <button class="link" id="again">Refresh</button> <span id="againMsg" role="status"></span></p>
+    <div class="stats">${stats.map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join("")}</div>
+    <h2 style="margin-top:28px">Needs attention (${todo.length})</h2>${todo.length ? `<ul class="todo">${todo.map(([r, w]) => `<li>${w.map(esc).join("<br>")}<small>${night(r)} · ${esc(r.nickname)} · ${esc(r.v.name)}${r.contact && r.contact !== "none" ? ` · Talks on ${esc(contactName(r.contact))}` : ""}</small></li>`).join("")}</ul>` : '<p class="empty">Nothing right now.</p>'}
+    ${byNight.length ? `<h2 style="margin-top:36px">By night</h2><table style="max-width:760px"><thead><tr><th>Night</th><th class="num">Requests</th><th class="num">Counted</th><th class="num">Cards coming</th><th class="num">Estimate</th></tr></thead><tbody>${byNight.map(rs => { const c = rs.filter(r => r.confirm); return `<tr><td>${night(rs[0])}</td><td class="num">${rs.length}</td><td class="num">${c.length} of ${rs.length}</td><td class="num">${sum(c, r => r.lines.reduce((n, l) => n + haveOf(l), 0))}</td><td class="num">${money(sum(c, brought))}</td></tr>`; }).join("")}</tbody></table><p class="note">Cards and estimate only include requests the vendor has counted.</p>` : ""}
+    <h2 style="margin-top:36px">Open requests (${open.length})</h2><div class="openreq">${open.map(row).join("") || '<p class="empty">No open requests.</p>'}</div>
     <h2 style="margin-top:36px">Cards not in stock (${sum(short, shortOf)})</h2><p class="note">${short.length ? `From ${short.length} of ${reqs.length} requests. ` : ""}${waiting ? `The vendor hasn't confirmed ${reqN(waiting)} yet, so this can grow. ` : ""}Cards the player removed aren't included.</p>
     <div class="openreq">${short.map(shortRow).join("") || '<p class="empty">No cards marked out of stock on a request.</p>'}</div>
     ${missed.length ? `<h2 style="margin-top:36px">Cards to restock (${missed.length})</h2><p class="note" style="max-width:60ch">The cards above, with the ones most players asked for first${missed.length > 25 ? " (top 25)" : ""}. A player who asked twice for the same card counts once. Players are told apart by nickname, so treat the count as a guide.</p>
     <table style="max-width:760px"><thead><tr><th>Card</th><th class="num">Players</th><th class="num">Short</th><th class="num">Market</th></tr></thead><tbody>${missed.slice(0, 25).map(missedRow).join("")}</tbody></table>` : ""}
     <h2 style="margin-top:36px">Vendor details</h2>` + shown.map(v => `<section class="box"><h3><span>${esc(v.name)}</span><small>${[v.reliable && "Reliable", v.buying && "Buying", v.showcase_only && "Showcase cards only", !v.active && "Hidden from the site"].filter(Boolean).join(" · ")}</small></h3>
     <div class="everyone"><div><h4>Contact</h4>${facts([["Sign-in", v.signins.map(s => s.email).join(", ")], ["Last sign-in", v.signins.map(s => day(s.last)).join(", ")], ["Alert email", v.notify_email], ["Discord alerts", alerts(v)], ["Added", day(v.created_at)]])}${socialsHTML({ socials: v.socials })}</div>
-    <div><h4>Activity</h4>${facts([["Requests", tally(v.requests)], ["Not in stock", cards(sum(v.reqs, shortOf))], ...timing(v), ["Last request", day(v.last_request)], ["Sold", money(+v.sold)], ["Buy offers", tally(v.sells)], ["Nights away", nights(v.away || [])], ["Sales sheet", v.sheet_set ? "Connected" : "Not connected"]])}</div>
+    <div><h4>Activity</h4>${facts([["Requests", tally(v.requests)], ["Not in stock", cards(sum(v.reqs.filter(r => !r.parent), shortOf))], ...timing(v), ["Last request", day(v.last_request)], ["Sold", money(+v.sold)], ["Buy offers", tally(v.sells)], ["Nights away", nights(v.away || [])], ["Sales sheet", v.sheet_set ? "Connected" : "Not connected"]])}</div>
     <div><h4>Selling and buying</h4>${facts([["Minimum", v.min_price ? money(+v.min_price) + " a card" : "None"], ["Showcase", v.showcase + " cards"], ["Out of stock", v.outs + " cards"], ["Buy list", v.buy_list + " cards"], ["Buy rules", v.rules + " on"], ["Pays", v.terms_pays], ["Condition", v.terms_condition]])}</div></div>
     ${facts([["About", v.blurb], ["Terms", v.terms_text]])}</section>`).join("") + `<p class="note">Sold is what players paid, or the estimate when the vendor didn't enter an amount. Usually confirms in is the middle time from request to first confirm. On time means by the day before pickup, leaving out moved requests and ones sent with less than a full day to answer.</p>`;
+  $("#again").onclick = async e => { e.target.disabled = true; try { admin = await API.adminVendors() || admin; adminAt = new Date(); if (tab === "everyone") everyone(); } catch (x) { console.error(x); e.target.disabled = false; $("#againMsg").textContent = "Couldn't refresh. Try again."; } };
   $("#pick").onchange = e => { pick = e.target.value; everyone(); $("#pick").focus(); };
 }
 start();
