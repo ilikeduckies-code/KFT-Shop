@@ -49,10 +49,9 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 @media (max-width:700px){.openreq summary{grid-template-columns:1fr auto}.openreq summary b,.openreq summary .pill{grid-column:1/-1}}
 .everyone{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:20px 28px;margin:14px 0 18px}.everyone h4{margin:0 0 8px}.box .vs-facts dd{overflow-wrap:anywhere;min-width:0}
 @media (max-width:700px){.rule{grid-template-columns:1fr}}
-.claim{display:inline-flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=fcf67a7d"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=e5faa5ae"></script>
 <script>
 chrome("vendor.html");
 let d = { requests: [], sells: [], open: [] }, me = null, admin = null, pick = "", tab = "requests", sel = new Set();
@@ -133,7 +132,7 @@ function requests() {
       ${r.contact === "none" ? '<p class="mute">Chose no messages. Not a priority.</p>' : r.contact ? `<p class="mute">Wants to talk on ${contactName(r.contact)}. They'll message you with their code.</p>` : ""}${r.note ? `<p class="pnote"><b>Player's notes:</b> ${esc(r.note)}</p>` : ""}
       <table><tbody>${r.lines.map((l, i) => { const c = cardOr(l.id); return `<tr><td style="width:92px">${r.parent && !l.dropped ? l.released ? '<span class="mute">Put back</span>' : `<button class="btn ghost small" data-back="${l.n}" aria-label="Can't bring ${esc(label(c))}">Can't bring</button>` : l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty - (l.claimed || 0)}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped || l.released ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">${r.parent ? `${haveOf(l)} ×` : `of ${l.qty}`}${l.claimed ? `<br><span class="mute">${l.claimed} from another vendor</span>` : ""}</td><td class="num">${lineNow(l, r.minPrice) == null ? "—" : money(lineNow(l, r.minPrice))}${l.firm ? '<br><span class="mute">firm</span>' : ""}</td></tr>`; }).join("")}</tbody></table>
       <label for="vn-${r.code}">Your note (the player sees this)</label><textarea class="vnote" id="vn-${r.code}" rows="2" maxlength="300" placeholder="Like “the foil is lightly played”">${esc(r.vendorNote || "")}</textarea>
-      <p class="note">${r.parent ? "You claimed these, so please bring them. If you can't, put them back as soon as you know, so another vendor can." : `Set how many you have of each card. Then confirm your count: the player sees it on their request page and confirms pickup, removes cards or cancels${notifyText(me) ? ", and you get " + notifyText(me) : ""}.${r.share ? " Cards you don't have go to the other vendors." : ""}`}</p>
+      <p class="note">${r.parent ? "You offered these and got the sale, so please bring them. If you can't, put them back as soon as you know, so another vendor can." : `Set how many you have of each card. Then confirm your count: the player sees it on their request page and confirms pickup, removes cards or cancels${notifyText(me) ? ", and you get " + notifyText(me) : ""}.${r.share ? " Cards you don't have go to the other vendors." : ""}`}</p>
       <div class="askrow">${askState(r)}${r.parent ? "" : `${n ? `<button class="btn ${r.confirm ? "ghost " : ""}small" data-ask="1">Confirm ${n} of ${q} card${q === 1 ? "" : "s"}${r.confirm ? " again" : ""}</button>` : ""}<button class="btn ghost small" data-none="1" style="margin-left:auto">None in stock</button>`}</div>
       <div class="closeout"><label>Amount paid<input type="number" class="paid" step="0.01" min="0" inputmode="decimal" value="${(r._paid ?? tot).toFixed(2)}"></label>
         <button class="btn ghost small" data-round="floor" title="Estimate rounded down to the nearest dollar">Round down</button><button class="btn ghost small" data-round="ceil" title="Estimate rounded up to the nearest dollar">Round up</button></div>
@@ -160,20 +159,27 @@ function requests() {
       act(API.closeOrder(r.code, a, extra), () => { Object.assign(r, extra, { status: a, closed: new Date().toISOString() }); render(); }); }
   };
 }
-/* ---- Open cards: what other vendors don't have. First to claim gets it ---- */
+/* ---- Open cards: what other vendors don't have. The vendor with the most of them gets the sale ---- */
 const openC = () => d.open.reduce((n, o) => n + o.lines.reduce((m, l) => m + l.want, 0), 0);
 const reload = async () => { const [all, open] = await Promise.all([API.myOrders(me.id), API.openCards(me.id)]); d.requests = all.filter(o => o.kind === "request"); d.sells = all.filter(o => o.kind === "sell"); d.open = open; };
 function openTab() {
-  $("#pane").innerHTML = `<h2>Open cards</h2><p class="note" style="max-width:60ch;margin-bottom:16px">Players asked for these and their vendor doesn't have them. The first vendor to claim a card gets it. Claim only what you have in hand and can bring that night. You see who it's for once you claim it.</p>
-    ${d.open.map(o => { const n = o.lines.reduce((s, l) => s + l.want, 0);
-      return `<div class="box" data-ref="${o.ref}"><h3><span>${nightText(o.event)}</span><small>${n} card${n === 1 ? "" : "s"} · claim by noon that day</small></h3>
-      <table><tbody>${o.lines.map(l => { const c = cardOr(l.id); return `<tr data-n="${l.n}"><td>${thumb(c)}</td><td style="white-space:normal">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no} · market ${cadOf(c, l.ver) == null ? "—" : money(cadOf(c, l.ver))}</span></td>
-        <td class="num"><span class="claim">${l.want > 1 ? `<label class="have">Have<input type="number" min="1" max="${l.want}" value="${l.want}" aria-label="How many you have of ${esc(label(c))}"></label><span class="mute">of ${l.want}</span>` : ""}<button class="btn small" aria-label="I have ${esc(label(c))}">I have ${l.want > 1 ? "these" : "this"}</button></span></td></tr>`; }).join("")}</tbody></table></div>`; }).join("")
+  const when = t => new Date(t).toLocaleString("en-CA", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "Etc/GMT+6" }); // Calgary is UTC-6 all year
+  $("#pane").innerHTML = `<h2>Open cards</h2><p class="note" style="max-width:64ch;margin-bottom:16px">Players asked for these and their vendor doesn't have them. <b>Have every card on the list? The sale is yours right away.</b> If you have some of them, your offer is held for up to 12 hours, then the vendor with the most cards gets the sale. Offer only what you have in hand and can bring that night.</p>
+    ${d.open.map(o => { const n = o.lines.reduce((s, l) => s + l.want, 0), mine = o.lines.reduce((s, l) => s + Math.min(l.want, l.mine), 0);
+      return `<div class="box" data-ref="${o.ref}"><h3><span>${nightText(o.event)}</span><small>${n} card${n === 1 ? "" : "s"} · offer by noon that day</small></h3>
+      ${mine ? `<p><span class="pill wait">Your offer: ${mine} of ${n}. Held until ${when(o.held)}</span></p>` : ""}
+      <table><tbody>${o.lines.map(l => { const c = cardOr(l.id); return `<tr><td style="width:92px"><label class="have">Have<input type="number" data-n="${l.n}" min="0" max="${l.want}" value="${Math.min(l.want, l.mine)}" aria-label="How many you have of ${esc(label(c))}"></label></td><td>${thumb(c)}</td><td style="white-space:normal">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no} · market ${cadOf(c, l.ver) == null ? "—" : money(cadOf(c, l.ver))}</span></td><td class="num">of ${l.want}</td></tr>`; }).join("")}</tbody></table>
+      <div class="askrow"><button class="btn small" data-all="1">I have ${n === 1 ? "it" : `all ${n}`}</button>${n > 1 ? `<button class="btn ghost small" data-some="1" disabled></button>` : ""}${mine ? `<button class="btn ghost small" data-undo="1" style="margin-left:auto">Take back my offer</button>` : ""}</div></div>`; }).join("")
     || '<p class="empty" style="padding:30px 0">No open cards right now. You only see nights you\'re coming to.</p>'}`;
+  const counts = box => Object.fromEntries($$("input", box).map(i => [i.dataset.n, Math.max(0, Math.min(+i.max, Math.round(+i.value) || 0))]));
+  const some = box => { const b = $("[data-some]", box); if (!b) return; const n = Object.values(counts(box)).reduce((a, x) => a + x, 0); b.disabled = !n; b.textContent = n ? `Offer ${n} card${n === 1 ? "" : "s"}` : "Or set how many you have"; };
+  $$("#pane .box").forEach(some);
   $("#pane").onchange = null;
-  $("#pane").onclick = e => { const b = e.target.closest("button"), tr = e.target.closest("tr"); if (!b || !tr) return; b.disabled = true; flash("Saving…");
-    const box = tr.closest(".box"), inp = $("input", tr), want = inp ? Math.max(1, Math.min(+inp.max, Math.round(+inp.value) || 1)) : 1, name = $("td:nth-child(2)", tr).firstChild.textContent;
-    API.claim(me.id, +box.dataset.ref, +tr.dataset.n, want).then(got => got < want ? `You got ${got} of ${want} ${name}. The rest was claimed first.` : `${got} × ${name} is yours. It's in Requests now.`, oops)
+  $("#pane").oninput = e => { const box = e.target.closest(".box"); if (box && tab === "open") some(box); };
+  $("#pane").onclick = e => { const b = e.target.closest("button"), box = e.target.closest(".box"); if (!b || !box) return;
+    if (b.dataset.all) $$("input", box).forEach(i => i.value = i.max); if (b.dataset.undo) $$("input", box).forEach(i => i.value = 0);
+    b.disabled = true; flash("Saving…");
+    API.offer(me.id, +box.dataset.ref, counts(box)).then(r => ({ won: "The sale is yours. It's in Requests now.", held: "Offer saved. If nobody has more of these cards, the sale is yours.", back: "Offer taken back." })[r], oops)
       .then(async msg => { await reload(); render(); flash(msg); }).catch(e => flash(oops(e))); };
 }
 /* ---- Buy offers from players ---- */
@@ -411,13 +417,13 @@ function history() {
   const sum = k => done.filter(r => r.kind === k && r.status === "done").reduce((n, r) => n + r.val, 0);
   $("#pane").innerHTML = `<p class="lead" style="font-size:17px">Estimated values when each one was sent. Your final prices at the table aren't recorded here.</p>
     <p style="margin:14px 0">Sold ${money(sum("Sold"))} · Bought ${money(sum("Bought"))}</p>
-    <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Est. value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player", unfilled: "None in stock", rejected: "Rejected", released: "Claimed, then put back" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
+    <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Est. value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player", unfilled: "None in stock", rejected: "Rejected", released: "Won, then put back" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
 }
 /* ---- All vendors: read only, for the site owner ---- */
 function everyone() {
   const day = t => t ? new Date(t).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" }) : "Never";
   const nights = a => a.filter(x => x >= calgaryDay()).sort().map(x => fmtDate(new Date(x + "T12:00"))).join("; ") || "None";
-  const STATUS = { open: "open", done: "completed", noshow: "no-show", cancelled: "cancelled", unfilled: "none in stock", rejected: "rejected", released: "claimed, then put back" };
+  const STATUS = { open: "open", done: "completed", noshow: "no-show", cancelled: "cancelled", unfilled: "none in stock", rejected: "rejected", released: "won, then put back" };
   const tally = o => Object.entries(STATUS).filter(([k]) => o[k]).map(([k, t]) => `${o[k]} ${t}`).join(", ") || "None yet";
   const alerts = v => ![].concat(v.notify || []).includes("discord") ? "Off" : v.discord_set ? "On" : "On, but no Discord channel is connected";
   const facts = rows => `<dl class="vs-facts">${rows.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x || "Not set")}</dd>`).join("")}</dl>`;

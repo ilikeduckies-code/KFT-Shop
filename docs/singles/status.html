@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="app.css?v=6f904254">
 <style>.st{max-width:760px;padding:56px 28px 90px}.pre{white-space:pre-line;overflow-wrap:anywhere}.no{text-decoration:line-through;color:var(--mute)}.line .why{display:inline-block}.also{margin-top:34px;padding-top:22px;border-top:2px solid var(--g3)}.total.all{border-top:2px solid var(--g3);padding-top:12px}</style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap st" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=fcf67a7d"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=e5faa5ae"></script>
 <script>
 chrome("status.html");
 const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
@@ -54,7 +54,7 @@ async function show() {
       <div class="total"><span>Pay ${esc(o.vendor)}</span><span>${money(sum)}</span></div>${o.vendorNote ? `<div class="confirmed"><b>Note from ${esc(o.vendor)}</b><br><span class="pre">${esc(o.vendorNote)}</span></div>` : ""}
       ${live ? contactHTML(it.code, it.kind, { name: o.vendor, socials: o.socials }, it.contact) : ""}</section>`; }).join("");
   const kidAskHTML = kidAsk.length && !(open && it.confirm === "asked" && !away) ? `<div class="ask"><h2>${nm(kidAsk)} ha${kidAsk.length === 1 ? "s" : "ve"} ${nCards(kidAsk.reduce((n, o) => n + o.lines.reduce((m, l) => m + haveOf(l), 0), 0))} for you</h2><p>${kidAsk.length === 1 ? "It's" : "They're"} listed below with ${kidAsk.length === 1 ? "the" : "each"} vendor's price. Remove any card you don't want, then confirm.</p><p class="note">If you don't reply, ${nm(kidAsk)} bring${kidAsk.length === 1 ? "s" : ""} what they have.</p><div class="btns"><button class="btn" id="yes">Yes, I'll pick up</button></div></div>` : "";
-  const lookHTML = looking && nMiss ? `<div class="confirmed"><b>Still looking for ${nCards(nMiss)}.</b> Other vendors can claim ${nMiss === 1 ? "it" : "them"} until noon on ${fmtDate(dayOf(it.event))}. Check back here: anything they claim shows up on this page.</div>` : "";
+  const lookHTML = looking && nMiss ? `<div class="confirmed"><b>Still looking for ${nCards(nMiss)}.</b> ${it.offersEnd ? `A vendor has offered some already. Others have until ${new Date(it.offersEnd).toLocaleString("en-CA", { weekday: "long", hour: "numeric", minute: "2-digit", timeZone: "Etc/GMT+6" })} to offer more, then this page shows who's bringing what.` : `Other vendors can offer ${nMiss === 1 ? "it" : "them"} until noon on ${fmtDate(dayOf(it.event))}. Check back here to see who's bringing what.`}</div>` : "";
   const notes = !r ? "" : (it.vendorNote ? `<div class="confirmed"><b>Note from ${vn}</b><br><span class="pre">${esc(it.vendorNote)}</span></div>` : "")
     + (it.note ? `<div class="keep"><b>Your notes to ${vn}</b><p class="pre">${esc(it.note)}</p></div>` : "")
     + (open ? `<label for="note">${it.note ? "Add another note" : "Add a note"} for ${vn}</label><textarea id="note" rows="2" maxlength="300" placeholder="Like “played condition is fine”"></textarea><div class="askrow"><button class="btn ghost small" id="saveNote">Add note</button><span class="note" id="noteMsg" role="status"></span></div>` : "");
