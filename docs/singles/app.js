@@ -47,6 +47,11 @@ function priceMath(c, ver) { return c.usd[ver] == null ? "No recent sales, so no
 const imgOf = (c, w = 300) => !c || !c.img ? null : /^tcg-\d+$/.test(c.img) ? `https://tcgplayer-cdn.tcgplayer.com/product/${c.img.slice(4)}_in_${w > 200 ? "1000x1000" : "400x400"}.jpg`
   : `https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/${c.img}.png?accountingTag=RB&fm=webp&q=80&w=${w}`;
 const haveOf = l => l.dropped ? 0 : l.have ?? (l.bring === false ? 0 : l.qty);
+// Open cards: what the first vendor doesn't have goes to the others, and the first to claim it gets it. A claim is its own order with `parent`;
+// each of its lines points back with `of`. A card the player turned down stays closed; one the vendor put back opens again.
+const claimedOf = (l, claims) => (claims || []).reduce((n, o) => n + o.lines.reduce((m, x) => m + (x.of !== l.n ? 0 : x.dropped ? x.qty : haveOf(x)), 0), 0);
+const openOf = (l, claims) => l.dropped ? 0 : Math.max(0, l.qty - haveOf(l) - claimedOf(l, claims));
+const claimsOpen = (o, now = new Date()) => o.kind === "request" && !!o.share && !o.parent && !!o.confirm && !o.otherDay && ["open", "unfilled"].includes(o.status) && now < new Date(o.event + "T18:00Z"); // until noon in Calgary on pickup day
 // Pickup is today or tomorrow and the vendor hasn't confirmed their count. A card left blank on a confirmed request means they have it.
 const countDue = (r, now = new Date()) => r.status === "open" && !r.confirm && r.event >= calgaryDay(now) && r.event <= calgaryDay(now, 1);
 // Late only once the vendor has had a full day. A moved request is never late: the move clears their count, and we don't save when it happened.
@@ -54,6 +59,7 @@ const countLate = (r, now = new Date()) => countDue(r, now) && !r.moved && now -
 // How long a vendor usually takes to first confirm (the middle value, in hours), and how often that was by the day before pickup.
 // On time leaves out moved requests, ones sent with less than a full day to answer, and ones that closed or aren't due yet with no confirm.
 function confirmTimes(reqs, now = new Date()) {
+  reqs = reqs.filter(r => !r.parent); // a claim is counted the moment it's made
   const hours = reqs.filter(r => r.countedAt).map(r => (new Date(r.countedAt) - new Date(r.created)) / 36e5).sort((a, b) => a - b), m = hours.length >> 1;
   const judged = reqs.filter(r => { const due = new Date(r.event + "T06:00Z"); // midnight in Calgary as pickup day starts
     return !r.moved && due - new Date(r.created) >= 864e5 && (r.countedAt || (r.status === "open" ? now : r.closed ? new Date(r.closed) : 0) > due); });
@@ -274,15 +280,21 @@ const DEMO = (() => {
   const get = () => { try { return JSON.parse(localStorage.getItem(KEY)) || SEED(); } catch (e) { return SEED(); } };
   const put = d => localStorage.setItem(KEY, JSON.stringify(d));
   const byCode = (d, c) => d.orders.find(o => o.code === String(c).toUpperCase().trim());
+  const claimsOn = (d, o) => d.orders.filter(x => x.parent === o.code);
+  const live = o => o.lines.some(l => !l.dropped && !l.released);
   return {
     async vendors() { return get().vendors.filter(v => v.active !== false).map(v => ({ away: [], ...v })); },
     async placeOrder(kind, o) { const d = get(), code = newCode(kind === "request" ? "RB" : "SL"); const v = d.vendors.find(x => x.id === o.vendorId);
-      d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, time: o.otherDay ? o.time : null, contact: o.contact || null, minPrice: kind === "request" ? v.minPrice || null : null, note: o.note || null, status: "open", created: new Date().toISOString(),
+      d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, time: o.otherDay ? o.time : null, contact: o.contact || null, minPrice: kind === "request" ? v.minPrice || null : null, note: o.note || null, share: !!o.share, status: "open", created: new Date().toISOString(),
         lines: o.lines.map((l, i) => ({ n: i + 1, id: l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, bring: true,
           ...(kind === "request" && (d.stock || []).some(s => s.vendorId === o.vendorId && s.id === l.id && s.ver === l.ver && s.out) ? { have: 0, bring: false } : {}) })) }); put(d); return code; },
-    async getOrder(c) { const o = byCode(get(), c); return o ? { ...o, socials: (get().vendors.find(v => v.id === o.vendorId) || {}).socials, reliable: (get().vendors.find(v => v.id === o.vendorId) || {}).reliable, awayDays: (get().vendors.find(v => v.id === o.vendorId) || {}).away || [], away: ((get().vendors.find(v => v.id === o.vendorId) || {}).away || []).includes(o.event), hasEmail: !!o.email, email: undefined } : null; },
-    async cancel(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { o.status = "cancelled"; o.closed = new Date().toISOString(); put(d); } },
-    async move(c, iso) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { Object.assign(o, { event: iso, otherDay: false, time: null, moved: (o.moved || 0) + 1, confirm: null, askedAt: null, repliedAt: null }); put(d); } },
+    async getOrder(c) { const d = get(), o = byCode(d, String(c).replace(/-\d+$/, "")); return o ? { ...o,
+      others: claimsOn(d, o).filter(x => x.status !== "released").map(x => { const v = d.vendors.find(v => v.id === x.vendorId); return { code: x.code, vendorId: x.vendorId, vendor: v.name, socials: v.socials, reliable: v.reliable, minPrice: x.minPrice, status: x.status, confirm: x.confirm, vendorNote: x.vendorNote, lines: x.lines }; }), socials: (get().vendors.find(v => v.id === o.vendorId) || {}).socials, reliable: (get().vendors.find(v => v.id === o.vendorId) || {}).reliable, awayDays: (get().vendors.find(v => v.id === o.vendorId) || {}).away || [], away: ((get().vendors.find(v => v.id === o.vendorId) || {}).away || []).includes(o.event), hasEmail: !!o.email, email: undefined } : null; },
+    async cancel(c) { const d = get(), o = byCode(d, c); if (!o) return; o.share = false; // ends the whole request, other vendors' cards too
+      [o, ...claimsOn(d, o)].filter(x => x.status === "open").forEach(x => { x.status = "cancelled"; x.closed = new Date().toISOString(); }); put(d); },
+    async move(c, iso) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { Object.assign(o, { event: iso, otherDay: false, time: null, moved: (o.moved || 0) + 1, confirm: null, askedAt: null, repliedAt: null });
+      // Claims were for the old night, so those cards open again once the first vendor recounts.
+      claimsOn(d, o).filter(x => x.status === "open").forEach(x => { x.lines.forEach(l => { if (!l.dropped) Object.assign(l, { have: 0, bring: false, released: true }); }); Object.assign(x, { status: "cancelled", closed: new Date().toISOString() }); }); put(d); } },
     async forgetEmail(c) { const d = get(), o = byCode(d, c); if (o) { o.email = null; put(d); } },
     async sendLink() { return { preview: true }; },
     async me() { const v = get().vendors.find(v => v.id === sessionStorage.getItem(SESS)); return v ? { away: [], ...v } : null; },
@@ -292,15 +304,29 @@ const DEMO = (() => {
       return sessionStorage.getItem(SESS) ? d.vendors.map(v => ({ id: v.id, name: v.name, blurb: v.blurb, active: true, buying: v.buying, showcase_only: v.showcaseOnly, min_price: v.minPrice, reliable: v.reliable, away: v.away || [], socials: v.socials, notify: v.notify, terms_text: v.terms.text, terms_pays: v.terms.pays, terms_condition: v.terms.condition,
         discord_set: true, sheet_set: false, signins: [{ email: "vendor@example.com", last: null }], showcase: 0, outs: 0, buy_list: v.buyList.items.length, rules: v.rules.length, created_at: "2026-12-17T12:00:00Z", last_request: null, requests: count(v.id, "request"), sells: count(v.id, "sell"), sold: 0, reqs: d.orders.filter(o => o.vendorId === v.id && o.kind === "request") })) : null; },
     async saveVendor(v) { const d = get(); d.vendors = d.vendors.map(x => x.id === v.id ? v : x); put(d); },
-    async myOrders(vid) { return get().orders.filter(o => o.vendorId === vid).map(o => ({ ...o, email: undefined })); },
+    async myOrders(vid) { const d = get(); return d.orders.filter(o => o.vendorId === vid).map(o => ({ ...o, email: undefined, lines: o.lines.map(l => ({ ...l, claimed: o.parent ? 0 : claimedOf(l, claimsOn(d, o)) })) })); },
+    // What this vendor can claim. No code or nickname: those come with the claim.
+    async openCards(vid) { const d = get(), v = d.vendors.find(v => v.id === vid);
+      return d.orders.map((o, ref) => ({ ref, event: o.event, o })).filter(({ o }) => claimsOpen(o) && o.vendorId !== vid && !(v.away || []).includes(o.event))
+        .map(({ ref, event, o }) => ({ ref, event, lines: o.lines.map(l => ({ n: l.n, id: l.id, ver: l.ver, want: openOf(l, claimsOn(d, o)) })).filter(l => l.want) })).filter(x => x.lines.length).sort((a, b) => a.event.localeCompare(b.event)); },
+    async claim(vid, ref, n, qty) { const d = get(), o = d.orders[ref], l = o && o.lines.find(l => l.n === n), v = d.vendors.find(v => v.id === vid), mine = claimsOn(d, o || {});
+      const got = l && claimsOpen(o) && o.vendorId !== vid && !(v.away || []).includes(o.event) ? Math.min(Math.max(1, Math.round(qty) || 1), openOf(l, mine)) : 0;
+      if (!got) throw new Error("This card isn't open anymore. Another vendor may have claimed it");
+      let k = mine.find(x => x.vendorId === vid && x.status === "open");
+      if (!k) d.orders.push(k = { code: `${o.code}-${mine.length + 2}`, parent: o.code, kind: "request", vendorId: vid, vendor: v.name, nickname: o.nickname, event: o.event, contact: o.contact, minPrice: v.minPrice || null, status: "open", created: new Date().toISOString(), countedAt: new Date().toISOString(), lines: [] });
+      const at = k.lines.find(x => x.of === n && !x.dropped && !x.released), firm = (d.stock || []).find(s => s.vendorId === vid && s.id === l.id && s.ver === l.ver && s.price != null);
+      if (at) at.have = at.qty += got; else k.lines.push({ n: k.lines.length + 1, of: n, id: l.id, ver: l.ver, qty: got, have: got, bring: true, est: firm ? firm.price : atLeast(cadOf(card(l.id), l.ver), v.minPrice), firm: !!firm });
+      Object.assign(k, { confirm: "asked", askedAt: new Date().toISOString(), repliedAt: null }); put(d); return got; },
+    async release(c, n) { const d = get(), k = byCode(d, c); Object.assign(k.lines.find(l => l.n === n), { have: 0, bring: false, released: true });
+      if (!live(k)) Object.assign(k, { status: "released", closed: new Date().toISOString() }); put(d); },
     async closeOrder(c, status, extra = {}) { const d = get(), o = byCode(d, c); Object.assign(o, extra, { status, closed: new Date().toISOString() }); put(d); },
     async markLine(c, n, bring) { const d = get(), o = byCode(d, c); o.lines.find(l => l.n === n).bring = bring; put(d); },
     async setHave(c, n, have) { const d = get(), l = byCode(d, c).lines.find(l => l.n === n); l.have = have; l.bring = have > 0; put(d); },
     async askPlayer(c) { const d = get(), o = byCode(d, c); Object.assign(o, { confirm: "asked", askedAt: new Date().toISOString(), countedAt: o.countedAt || new Date().toISOString(), repliedAt: null }); put(d); },
-    async confirmPickup(c) { const d = get(), o = byCode(d, c); if (o && o.status === "open") Object.assign(o, { confirm: "yes", repliedAt: new Date().toISOString() }); put(d); },
+    async confirmPickup(c) { const d = get(), o = byCode(d, c); if (o) [o, ...claimsOn(d, o)].filter(x => x.status === "open" && x.confirm).forEach(x => Object.assign(x, { confirm: "yes", repliedAt: new Date().toISOString() })); put(d); },
     async addNote(c, note) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.note = [o.note, `${new Date().toLocaleDateString("en-CA", { month: "short", day: "numeric" })}: ${note.trim()}`].filter(Boolean).join("\n"); put(d); },
     async setVendorNote(c, note) { const d = get(); byCode(d, c).vendorNote = note.trim() || null; put(d); },
-    async dropLine(c, n) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.lines.find(l => l.n === n).dropped = true; put(d); },
+    async dropLine(c, n) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { o.lines.find(l => l.n === n).dropped = true; if (o.parent && !live(o)) Object.assign(o, { status: "cancelled", closed: new Date().toISOString() }); } put(d); },
     async noStock(c) { const d = get(), o = byCode(d, c); o.lines.forEach(l => { l.have = 0; l.bring = false; }); Object.assign(o, { status: "unfilled", confirm: "asked", countedAt: o.countedAt || new Date().toISOString(), closed: new Date().toISOString() }); put(d); },
     async stock(vid) { return (get().stock || []).filter(r => r.vendorId === vid); },
     async saveStock(rs) { const d = get(); for (const r of [].concat(rs)) { d.stock = (d.stock || []).filter(x => !(x.vendorId === r.vendorId && x.id === r.id && x.ver === r.ver)); d.stock.push(r); } put(d); },
@@ -381,7 +407,7 @@ const rememberCode = c => { try { localStorage.setItem(MINE, JSON.stringify([c, 
 { const all = API.vendors; API.vendors = async () => (await all()).sort((a, b) => !!a.showcaseOnly - !!b.showcaseOnly || !!b.reliable - !!a.reliable); }
 { const place = API.placeOrder; API.placeOrder = async (k, o) => { const c = await place(k, o); rememberCode(c); return c; }; }
 // Plain-language message for a failed call.
-const oops = e => (console.error(e), e && /^(Too many|This vendor|This request|No room)/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
+const oops = e => (console.error(e), e && /^(Too many|This vendor|This request|This card|No room)/.test(e.message) ? e.message + "." : "Something went wrong" + (e && e.message ? `: ${e.message}` : "") + ". Please try again.");
 
 /* ---------- Add buttons: magnetic pull and a liquid glass fill ---------- */
 const FINE = matchMedia("(hover:hover) and (pointer:fine)").matches, CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -560,6 +586,9 @@ document.addEventListener("pointerout", e => { const s = sealHost(e); if (s && !
 
 /* ---------- Self-check (runs once per page load, console only) ---------- */
 function selfCheck() {
+  { const l = { n: 1, qty: 4, have: 1 }, claim = x => [{ lines: [{ of: 1, qty: 2, have: 2, ...x }] }], o = { kind: "request", share: true, confirm: "asked", status: "unfilled", event: "2027-01-05" };
+    console.assert(openOf(l) === 3 && openOf(l, claim()) === 1 && openOf(l, claim({ dropped: true })) === 1 && openOf(l, claim({ have: 0, released: true })) === 3 && openOf({ ...l, dropped: true }) === 0, "open cards: claimed and turned-down cards close, put-back ones reopen");
+    console.assert(claimsOpen(o, new Date("2027-01-05T17:59Z")) && !claimsOpen(o, new Date("2027-01-05T18:00Z")) && !claimsOpen({ ...o, confirm: null }, new Date("2027-01-04")) && !claimsOpen({ ...o, share: false }, new Date("2027-01-04")), "claims need a count and the player's OK, and close at noon on pickup day"); }
   { const t = new Date("2026-12-22T18:00Z"), keep = EVENTS; EVENTS = ["2026-12-22", "2026-12-25", "2026-12-29", "2027-01-05", "2027-03-30"].map(iso => ({ iso, time: "6:30 p.m." }));
     console.assert(nextEvents(4, t).map(e => e.iso).join() === "2026-12-29,2027-01-05" && calgaryDay(new Date("2026-12-23T05:59Z")) === "2026-12-22", "pickup lists: not today, not closed dates, not past 60 days"); EVENTS = keep; }
   { const keep = EVENTS; EVENTS = [{ iso: "2026-12-31", time: "6:30 p.m." }, { iso: "2027-01-24", time: "12:00 p.m." }]; const at = o => /DTSTART(.*)\r\nDTEND(.*)\r/.exec(calLinks({ kind: "request", ...o }).ics).slice(1).join();

@@ -49,12 +49,13 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 @media (max-width:700px){.openreq summary{grid-template-columns:1fr auto}.openreq summary b,.openreq summary .pill{grid-column:1/-1}}
 .everyone{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:20px 28px;margin:14px 0 18px}.everyone h4{margin:0 0 8px}.box .vs-facts dd{overflow-wrap:anywhere;min-width:0}
 @media (max-width:700px){.rule{grid-template-columns:1fr}}
+.claim{display:inline-flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=69a47369"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=fcf67a7d"></script>
 <script>
 chrome("vendor.html");
-let d = { requests: [], sells: [] }, me = null, admin = null, pick = "", tab = "requests", sel = new Set();
+let d = { requests: [], sells: [], open: [] }, me = null, admin = null, pick = "", tab = "requests", sel = new Set();
 const flash = t => { const s = $("#saved"); if (s) s.textContent = t; };
 // Settings, buy list and rules save together, half a second after the last change.
 const notifyText = v => [].concat(v.notify || []).map(k => k === "email" ? "an email" : "a Discord message").join(" and ");
@@ -91,21 +92,21 @@ async function start() {
     if (!me) return signIn();
     if (me.notVendor) { $("#app").innerHTML = `<div class="signin"><h1>Not a vendor yet</h1><p class="lead" style="font-size:17px">${esc(me.notVendor)} isn't linked to a vendor. Email <a href="mailto:kftcgshop@gmail.com">kftcgshop@gmail.com</a>.</p><button class="btn ghost" id="out">Sign out</button></div>`; $("#out").onclick = () => API.signOut().then(signIn); return; }
     // A failed admin check only hides the owner's tab, never the vendor's own page.
-    const [, all, everyone] = await Promise.all([loadCards(), API.myOrders(me.id), API.adminVendors().catch(e => (console.error(e), null))]);
-    admin = everyone;
+    const [, all, everyone, open] = await Promise.all([loadCards(), API.myOrders(me.id), API.adminVendors().catch(e => (console.error(e), null)), API.openCards(me.id)]);
+    admin = everyone; d.open = open;
     d.requests = all.filter(o => o.kind === "request"); d.sells = all.filter(o => o.kind === "sell");
     render();
   } catch (e) { $("#app").innerHTML = `<p class="warn">${esc(oops(e))}</p>`; }
 }
-const TABS = [["requests", "Requests"], ["sells", "Buy offers"], ["nights", "Game nights"], ["showcase", "Showcase"], ["outs", "Out of stock"], ["buylist", "Buy list"], ["rules", "Buy rules"], ["terms", "Terms & settings"], ["history", "History"]];
+const TABS = [["requests", "Requests"], ["open", "Open cards"], ["sells", "Buy offers"], ["nights", "Game nights"], ["showcase", "Showcase"], ["outs", "Out of stock"], ["buylist", "Buy list"], ["rules", "Buy rules"], ["terms", "Terms & settings"], ["history", "History"]];
 function render() {
   const openR = d.requests.filter(r => r.vendorId === me.id && r.status === "open").length, openS = d.sells.filter(r => r.vendorId === me.id && r.status === "open").length;
   $("#app").innerHTML = `<div class="head"><div><div class="eye">Vendor · ${esc(me.name)}</div><h1 style="margin-bottom:0">Your table</h1>${reliableHTML(me)}</div>
     <div><span class="saved" id="saved" role="status"></span> <button class="btn ghost small" id="out">Sign out</button></div></div>
-    <div class="tabs" role="tablist">${(admin ? [["everyone", "All vendors"]] : []).concat(TABS).map(([k, t]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${k === tab}">${t}${k === "requests" && openR ? ` (${openR})` : ""}${k === "sells" && openS ? ` (${openS})` : ""}</button>`).join("")}</div><div id="pane" style="padding-bottom:80px"></div>`;
+    <div class="tabs" role="tablist">${(admin ? [["everyone", "All vendors"]] : []).concat(TABS).map(([k, t]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${k === tab}">${t}${k === "requests" && openR ? ` (${openR})` : ""}${k === "open" && openC() ? ` (${openC()})` : ""}${k === "sells" && openS ? ` (${openS})` : ""}</button>`).join("")}</div><div id="pane" style="padding-bottom:80px"></div>`;
   $("#out").onclick = () => API.signOut().then(() => { admin = null; pick = ""; tab = "requests"; signIn(); });
   $(".tabs").onclick = e => { const b = e.target.closest(".tab"); if (b) { tab = b.dataset.t; sel.clear(); render(); } };
-  ({ requests, sells, nights, showcase, outs, buylist, rules, terms, history, everyone })[tab]();
+  ({ requests, open: openTab, sells, nights, showcase, outs, buylist, rules, terms, history, everyone })[tab]();
 }
 const thumb = c => c && c.img ? `<img class="thumb" src="${imgOf(c, 80)}" alt="">` : '<span class="thumb"></span>';
 // A request can name a card that isn't in the card data: show its number instead of breaking the page.
@@ -128,25 +129,27 @@ function requests() {
     <table class="pull"><thead><tr><th></th><th>Card</th><th>Version</th><th>Set · No.</th><th class="num">Qty</th><th class="num">Market each</th></tr></thead><tbody>${pullRows.map(p => { const c = cardOr(p.id); return `<tr><td>${thumb(c)}</td><td>${esc(label(c))}</td><td>${VER[p.ver]}</td><td>${c.s} ${c.no}</td><td class="num">${p.qty}</td><td class="num">${cadOf(c, p.ver) == null ? "—" : money(cadOf(c, p.ver))}</td></tr>`; }).join("")}</tbody></table>
     <h2 style="margin-top:40px">Requests</h2>` : `<p class="empty" style="padding:30px 0">No open requests. New ones land here${notifyText(me) ? " and you get " + notifyText(me) : ""}.</p>`) +
     mine.map(r => { const tot = brought(r), n = r.lines.reduce((s, l) => s + haveOf(l), 0), q = n + shortOf(r);
-      return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>Pickup ${pickupText(r) || r.event}${r.otherDay ? " · asked for another day" : r.moved ? " · moved by the player" : ""} · today ${money(tot)}</small></h3>
+      return `<div class="box" data-code="${r.code}"><h3><span>${esc(r.nickname)} · ${r.code}</span><small>${r.parent ? "From open cards · " : ""}Pickup ${pickupText(r) || r.event}${r.otherDay ? " · asked for another day" : r.moved ? " · moved by the player" : ""} · today ${money(tot)}</small></h3>
       ${r.contact === "none" ? '<p class="mute">Chose no messages. Not a priority.</p>' : r.contact ? `<p class="mute">Wants to talk on ${contactName(r.contact)}. They'll message you with their code.</p>` : ""}${r.note ? `<p class="pnote"><b>Player's notes:</b> ${esc(r.note)}</p>` : ""}
-      <table><tbody>${r.lines.map((l, i) => { const c = cardOr(l.id); return `<tr><td style="width:92px">${l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">of ${l.qty}</td><td class="num">${lineNow(l, r.minPrice) == null ? "—" : money(lineNow(l, r.minPrice))}${l.firm ? '<br><span class="mute">firm</span>' : ""}</td></tr>`; }).join("")}</tbody></table>
+      <table><tbody>${r.lines.map((l, i) => { const c = cardOr(l.id); return `<tr><td style="width:92px">${r.parent && !l.dropped ? l.released ? '<span class="mute">Put back</span>' : `<button class="btn ghost small" data-back="${l.n}" aria-label="Can't bring ${esc(label(c))}">Can't bring</button>` : l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty - (l.claimed || 0)}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped || l.released ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">${r.parent ? `${haveOf(l)} ×` : `of ${l.qty}`}${l.claimed ? `<br><span class="mute">${l.claimed} from another vendor</span>` : ""}</td><td class="num">${lineNow(l, r.minPrice) == null ? "—" : money(lineNow(l, r.minPrice))}${l.firm ? '<br><span class="mute">firm</span>' : ""}</td></tr>`; }).join("")}</tbody></table>
       <label for="vn-${r.code}">Your note (the player sees this)</label><textarea class="vnote" id="vn-${r.code}" rows="2" maxlength="300" placeholder="Like “the foil is lightly played”">${esc(r.vendorNote || "")}</textarea>
-      <p class="note">Set how many you have of each card. Then confirm your count: the player sees it on their request page and confirms pickup, removes cards or cancels${notifyText(me) ? ", and you get " + notifyText(me) : ""}.</p>
-      <div class="askrow">${askState(r)}${n ? `<button class="btn ${r.confirm ? "ghost " : ""}small" data-ask="1">Confirm ${n} of ${q} card${q === 1 ? "" : "s"}${r.confirm ? " again" : ""}</button>` : ""}<button class="btn ghost small" data-none="1" style="margin-left:auto">None in stock</button></div>
+      <p class="note">${r.parent ? "You claimed these, so please bring them. If you can't, put them back as soon as you know, so another vendor can." : `Set how many you have of each card. Then confirm your count: the player sees it on their request page and confirms pickup, removes cards or cancels${notifyText(me) ? ", and you get " + notifyText(me) : ""}.${r.share ? " Cards you don't have go to the other vendors." : ""}`}</p>
+      <div class="askrow">${askState(r)}${r.parent ? "" : `${n ? `<button class="btn ${r.confirm ? "ghost " : ""}small" data-ask="1">Confirm ${n} of ${q} card${q === 1 ? "" : "s"}${r.confirm ? " again" : ""}</button>` : ""}<button class="btn ghost small" data-none="1" style="margin-left:auto">None in stock</button>`}</div>
       <div class="closeout"><label>Amount paid<input type="number" class="paid" step="0.01" min="0" inputmode="decimal" value="${(r._paid ?? tot).toFixed(2)}"></label>
         <button class="btn ghost small" data-round="floor" title="Estimate rounded down to the nearest dollar">Round down</button><button class="btn ghost small" data-round="ceil" title="Estimate rounded up to the nearest dollar">Round up</button></div>
-      <label class="chk"><input type="checkbox" class="miss" ${r._track === false ? "" : "checked"}> Track cards I didn't have as missed revenue</label>
+      <label class="chk"${r.parent ? " hidden" : ""}><input type="checkbox" class="miss" ${r._track === false ? "" : "checked"}> Track cards I didn't have as missed revenue</label>
       <div class="acts"><button class="btn small" data-a="done">Completed</button><button class="btn ghost small" data-a="noshow">No-show</button></div></div>`; }).join("");
   $("#pane").onclick = $("#pane").onchange = e => {
     const box = e.target.closest(".box"); if (!box) return; const r = d.requests.find(x => x.code === box.dataset.code);
-    if (e.type === "change" && e.target.dataset.i != null) { const l = r.lines[e.target.dataset.i], h = Math.max(0, Math.min(l.qty, Math.round(+e.target.value || 0)));
+    if (e.type === "change" && e.target.dataset.i != null) { const l = r.lines[e.target.dataset.i], h = Math.max(0, Math.min(l.qty - (l.claimed || 0), Math.round(+e.target.value || 0)));
       act(API.setHave(r.code, l.n, h), () => { l.have = h; l.bring = h > 0; delete r._paid; render(); }); }
     // Kept right away and not redrawn, so a click on Confirm straight after typing still lands.
     if (e.type === "change" && e.target.classList.contains("vnote")) { r.vendorNote = e.target.value; act(API.setVendorNote(r.code, r.vendorNote), () => flash("Note saved")); }
     if (e.type === "click" && e.target.dataset.none && confirm(`Mark every card 0 and close ${r.code}? ${r.nickname} sees that it can't be filled.`))
       act(API.noStock(r.code), () => { r.lines.forEach(l => { l.have = 0; l.bring = false; }); Object.assign(r, { status: "unfilled", confirm: "asked", closed: new Date().toISOString() }); render(); });
     if (e.type === "click" && e.target.dataset.ask) act(API.askPlayer(r.code), () => { Object.assign(r, { confirm: "asked", askedAt: new Date().toISOString() }); render(); });
+    const back = e.type === "click" && e.target.dataset.back;
+    if (back && confirm("Put this card back for other vendors? It shows in your history.")) act(API.release(r.code, +back).then(reload), render);
     const paid = box.querySelector(".paid");
     if (e.target === paid) r._paid = +paid.value || 0;
     if (e.target.classList.contains("miss")) r._track = e.target.checked;
@@ -156,6 +159,22 @@ function requests() {
     if (a) { const extra = a === "done" ? { paid: Math.max(0, Math.round((+paid.value || 0) * 100) / 100), trackMissed: box.querySelector(".miss").checked } : {};
       act(API.closeOrder(r.code, a, extra), () => { Object.assign(r, extra, { status: a, closed: new Date().toISOString() }); render(); }); }
   };
+}
+/* ---- Open cards: what other vendors don't have. First to claim gets it ---- */
+const openC = () => d.open.reduce((n, o) => n + o.lines.reduce((m, l) => m + l.want, 0), 0);
+const reload = async () => { const [all, open] = await Promise.all([API.myOrders(me.id), API.openCards(me.id)]); d.requests = all.filter(o => o.kind === "request"); d.sells = all.filter(o => o.kind === "sell"); d.open = open; };
+function openTab() {
+  $("#pane").innerHTML = `<h2>Open cards</h2><p class="note" style="max-width:60ch;margin-bottom:16px">Players asked for these and their vendor doesn't have them. The first vendor to claim a card gets it. Claim only what you have in hand and can bring that night. You see who it's for once you claim it.</p>
+    ${d.open.map(o => { const n = o.lines.reduce((s, l) => s + l.want, 0);
+      return `<div class="box" data-ref="${o.ref}"><h3><span>${nightText(o.event)}</span><small>${n} card${n === 1 ? "" : "s"} · claim by noon that day</small></h3>
+      <table><tbody>${o.lines.map(l => { const c = cardOr(l.id); return `<tr data-n="${l.n}"><td>${thumb(c)}</td><td style="white-space:normal">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no} · market ${cadOf(c, l.ver) == null ? "—" : money(cadOf(c, l.ver))}</span></td>
+        <td class="num"><span class="claim">${l.want > 1 ? `<label class="have">Have<input type="number" min="1" max="${l.want}" value="${l.want}" aria-label="How many you have of ${esc(label(c))}"></label><span class="mute">of ${l.want}</span>` : ""}<button class="btn small" aria-label="I have ${esc(label(c))}">I have ${l.want > 1 ? "these" : "this"}</button></span></td></tr>`; }).join("")}</tbody></table></div>`; }).join("")
+    || '<p class="empty" style="padding:30px 0">No open cards right now. You only see nights you\'re coming to.</p>'}`;
+  $("#pane").onchange = null;
+  $("#pane").onclick = e => { const b = e.target.closest("button"), tr = e.target.closest("tr"); if (!b || !tr) return; b.disabled = true; flash("Saving…");
+    const box = tr.closest(".box"), inp = $("input", tr), want = inp ? Math.max(1, Math.min(+inp.max, Math.round(+inp.value) || 1)) : 1, name = $("td:nth-child(2)", tr).firstChild.textContent;
+    API.claim(me.id, +box.dataset.ref, +tr.dataset.n, want).then(got => got < want ? `You got ${got} of ${want} ${name}. The rest was claimed first.` : `${got} × ${name} is yours. It's in Requests now.`, oops)
+      .then(async msg => { await reload(); render(); flash(msg); }).catch(e => flash(oops(e))); };
 }
 /* ---- Buy offers from players ---- */
 function sells() {
@@ -392,13 +411,13 @@ function history() {
   const sum = k => done.filter(r => r.kind === k && r.status === "done").reduce((n, r) => n + r.val, 0);
   $("#pane").innerHTML = `<p class="lead" style="font-size:17px">Estimated values when each one was sent. Your final prices at the table aren't recorded here.</p>
     <p style="margin:14px 0">Sold ${money(sum("Sold"))} · Bought ${money(sum("Bought"))}</p>
-    <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Est. value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player", unfilled: "None in stock", rejected: "Rejected" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
+    <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Est. value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player", unfilled: "None in stock", rejected: "Rejected", released: "Claimed, then put back" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
 }
 /* ---- All vendors: read only, for the site owner ---- */
 function everyone() {
   const day = t => t ? new Date(t).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" }) : "Never";
   const nights = a => a.filter(x => x >= calgaryDay()).sort().map(x => fmtDate(new Date(x + "T12:00"))).join("; ") || "None";
-  const STATUS = { open: "open", done: "completed", noshow: "no-show", cancelled: "cancelled", unfilled: "none in stock", rejected: "rejected" };
+  const STATUS = { open: "open", done: "completed", noshow: "no-show", cancelled: "cancelled", unfilled: "none in stock", rejected: "rejected", released: "claimed, then put back" };
   const tally = o => Object.entries(STATUS).filter(([k]) => o[k]).map(([k, t]) => `${o[k]} ${t}`).join(", ") || "None yet";
   const alerts = v => ![].concat(v.notify || []).includes("discord") ? "Off" : v.discord_set ? "On" : "On, but no Discord channel is connected";
   const facts = rows => `<dl class="vs-facts">${rows.map(([k, x]) => `<dt>${k}</dt><dd>${esc(x || "Not set")}</dd>`).join("")}</dl>`;

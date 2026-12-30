@@ -5,9 +5,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css?v=6f904254">
-<style>.st{max-width:760px;padding:56px 28px 90px}.pre{white-space:pre-line;overflow-wrap:anywhere}.no{text-decoration:line-through;color:var(--mute)}.line .why{display:inline-block}</style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
+<style>.st{max-width:760px;padding:56px 28px 90px}.pre{white-space:pre-line;overflow-wrap:anywhere}.no{text-decoration:line-through;color:var(--mute)}.line .why{display:inline-block}.also{margin-top:34px;padding-top:22px;border-top:2px solid var(--g3)}.total.all{border-top:2px solid var(--g3);padding-top:12px}</style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap st" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=69a47369"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=fcf67a7d"></script>
 <script>
 chrome("status.html");
 const code = (new URLSearchParams(location.search).get("code") || "").toUpperCase();
@@ -25,42 +25,56 @@ async function show() {
   rememberCode(it.code);
   const state = { open: it.away ? "Vendor away" : r ? "Waiting for pickup" : "Waiting for game night", done: "Completed", noshow: "Closed: didn't meet", cancelled: "Cancelled", unfilled: "Can't be filled", rejected: "Not accepted" }[it.status];
   const open = it.status === "open", vn = esc(it.vendor || "The vendor");
+  // Cards other vendors claimed for this request, and what's still open to them.
+  const others = r ? (it.others || []).map(o => ({ ...o, lines: o.lines.filter(l => !l.released) })).filter(o => o.lines.length) : [], coming = others.filter(o => o.status === "open"), looking = r && claimsOpen(it);
+  const oGot = coming.reduce((n, o) => n + o.lines.reduce((m, l) => m + haveOf(l), 0), 0), oTot = coming.reduce((n, o) => n + o.lines.reduce((m, l) => m + (lineNow(l, o.minPrice) || 0) * haveOf(l), 0), 0);
   let tot = 0, was = 0, got = 0, asked = 0;
   const rows = it.lines.map(l => { const c = l.id === "bulk" ? null : card(l.id), h = haveOf(l);
     const now = r ? lineNow(l, it.minPrice) : l.est; tot += (now || 0) * h;
     if (!l.dropped) { was += (now || 0) * l.qty; got += h; asked += l.qty; }
+    const from = l.dropped ? "" : others.map(o => [o, o.lines.reduce((n, x) => n + (x.of === l.n ? haveOf(x) : 0), 0)]).filter(x => x[1]).map(([o, n]) => ` · ${n} from ${esc(o.vendor)}`).join("") + (looking && openOf(l, it.others) ? ` · ${openOf(l, it.others)} open to other vendors` : "");
     const why = l.dropped ? "You removed this" : h === 0 ? it.confirm || !open ? `${vn} doesn't have this one` : `${vn} is out of this right now` : h < l.qty ? `${vn} has ${h} of ${l.qty}` : "";
-    return `<div class="line">${c && c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div class="${l.dropped || h === 0 ? "no" : ""}"><b>${esc(c ? label(c) : "Bulk cards")}</b><small>${c ? VER[l.ver] + " · " + c.s + " " + c.no : "Each under $1"} · ${l.qty}×</small>${why ? `<small class="why"><b>${why}</b></small>` : ""}${r && l.est != null && now != null && now !== l.est ? `<small>Was ${money(l.est)} when you sent it</small>` : ""}</div><span class="r">${now == null ? "—" : money(now * h)}</span>${r && open && !l.dropped && it.lines.filter(x => !x.dropped).length > 1 ? `<button class="rm" data-n="${l.n}">Remove</button>` : ""}</div>`; }).join("");
+    return `<div class="line">${c && c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div class="${l.dropped || h === 0 ? "no" : ""}"><b>${esc(c ? label(c) : "Bulk cards")}</b><small>${c ? VER[l.ver] + " · " + c.s + " " + c.no : "Each under $1"} · ${l.qty}×</small>${why ? `<small class="why"><b>${why}${from}</b></small>` : ""}${r && l.est != null && now != null && now !== l.est ? `<small>Was ${money(l.est)} when you sent it</small>` : ""}</div><span class="r">${now == null ? "—" : money(now * h)}</span>${r && open && !l.dropped && it.lines.filter(x => !x.dropped).length > 1 ? `<button class="rm" data-n="${l.n}">Remove</button>` : ""}</div>`; }).join("");
   // The vendor confirmed what they have: confirm, trim or cancel. No reply by pickup counts as yes.
   // Cards the vendor is short of go in a new request.
-  const miss = r && ["open", "unfilled", "done"].includes(it.status) ? it.lines.filter(l => !l.dropped && card(l.id) && l.qty > haveOf(l)).map(l => ({ id: l.id, ver: l.ver, qty: l.qty - haveOf(l) })) : [], nMiss = miss.reduce((n, l) => n + l.qty, 0);
+  const miss = r && ["open", "unfilled", "done"].includes(it.status) ? it.lines.filter(l => card(l.id) && openOf(l, it.others)).map(l => ({ id: l.id, ver: l.ver, qty: openOf(l, it.others) })) : [], nMiss = miss.reduce((n, l) => n + l.qty, 0);
   const away = open && it.away, canMove = open && (it.moved || 0) < 3 && it.event >= calgaryDay();
   const ask = away ? `<div class="ask"><h2>${vn} can't make it that day</h2><p>You were set for ${pickupText(it) || nightText(it.event)}, so please don't come in for it.</p><p class="note">${canMove ? "Pick another night below, or cancel." : "Message them to agree on another day, or cancel."}</p></div>`
     : r && open && it.confirm === "asked" ? `<div class="ask"><h2>${got === asked ? "Your cards are ready to confirm" : "Still picking up?"}</h2>
-      <p>${vn} has <b>${got === asked ? (asked === 1 ? "your card" : `all ${asked} of your cards`) : `${got} of your ${asked} card${asked === 1 ? "" : "s"}`}</b>. ${got === asked ? `Estimate <b>${money(tot)}</b>.` : `New estimate <b>${money(tot)}</b> (was ${money(was)}).`}</p>
-      <p class="note">${got ? `Remove any card you don't want anymore, then confirm. If you don't reply, ${vn} brings what they have.` : "None of the cards you still want are available, so there's nothing to pick up. Please cancel the request."}</p>
+      <p>${vn} has <b>${got === asked ? (asked === 1 ? "your card" : `all ${asked} of your cards`) : `${got} of your ${asked} card${asked === 1 ? "" : "s"}`}</b>. ${got === asked ? `Estimate <b>${money(tot)}</b>.` : `New estimate <b>${money(tot)}</b> (was ${money(was)}).`}${oGot ? ` <b>${coming.map(o => esc(o.vendor)).join(" and ")}</b> ${coming.length === 1 ? "has" : "have"} <b>${oGot} more</b>, listed below. This confirms everything.` : ""}</p>
+      <p class="note">${got ? `Remove any card you don't want anymore, then confirm. If you don't reply, ${oGot ? "each vendor" : vn} brings what they have.` : "None of the cards you still want are available, so there's nothing to pick up. Please cancel the request."}</p>
       <div class="btns">${got ? `<button class="btn" id="yes">Yes, I'll pick up</button>` : ""}<button class="btn ghost" id="cancel2">Cancel request</button></div></div>`
     : r && open && it.confirm === "yes" ? `<div class="confirmed"><b>You confirmed pickup.</b> ${vn} is bringing ${got} card${got === 1 ? "" : "s"}. See you at pickup.</div>`
     : r && open ? `<div class="confirmed"><b>Waiting for ${vn} to confirm your cards.</b> When they do, this page shows how many they have and you can confirm pickup.</div>` : "";
+  // Other vendors' cards: their price, their total, and paid to them.
+  const kidAsk = coming.filter(o => o.confirm === "asked"), nm = os => os.map(o => esc(o.vendor)).join(" and "), nCards = n => `${n} card${n === 1 ? "" : "s"}`;
+  const kidsHTML = others.map(o => { const live = o.status === "open", sum = o.lines.reduce((n, l) => n + (lineNow(l, o.minPrice) || 0) * haveOf(l), 0);
+    return `<section class="also"><h2>From ${esc(o.vendor)}</h2>${reliableHTML(o)}<p class="note">${live ? `${esc(o.vendor)} is bringing these the same night. Pay them separately at the table.${o.minPrice ? ` Their minimum is ${money(o.minPrice)} a card.` : ""}` : { done: "Completed.", noshow: "Closed: didn't meet.", cancelled: "Cancelled." }[o.status] || ""}</p>
+      ${o.lines.map(l => { const c = card(l.id), p = lineNow(l, o.minPrice); return `<div class="line">${c && c.img ? `<img src="${imgOf(c, 80)}" alt="">` : '<span class="ph"></span>'}<div class="${l.dropped ? "no" : ""}"><b>${esc(c ? label(c) : "Card #" + l.id)}</b><small>${VER[l.ver]}${c ? ` · ${c.s} ${c.no}` : ""} · ${l.qty}×</small>${l.dropped ? '<small class="why"><b>You removed this</b></small>' : ""}</div><span class="r">${p == null ? "—" : money(p * haveOf(l))}</span>${live && !l.dropped ? `<button class="rm" data-n="${l.n}" data-c="${esc(o.code)}">Remove</button>` : ""}</div>`; }).join("")}
+      <div class="total"><span>Pay ${esc(o.vendor)}</span><span>${money(sum)}</span></div>${o.vendorNote ? `<div class="confirmed"><b>Note from ${esc(o.vendor)}</b><br><span class="pre">${esc(o.vendorNote)}</span></div>` : ""}
+      ${live ? contactHTML(it.code, it.kind, { name: o.vendor, socials: o.socials }, it.contact) : ""}</section>`; }).join("");
+  const kidAskHTML = kidAsk.length && !(open && it.confirm === "asked" && !away) ? `<div class="ask"><h2>${nm(kidAsk)} ha${kidAsk.length === 1 ? "s" : "ve"} ${nCards(kidAsk.reduce((n, o) => n + o.lines.reduce((m, l) => m + haveOf(l), 0), 0))} for you</h2><p>${kidAsk.length === 1 ? "It's" : "They're"} listed below with ${kidAsk.length === 1 ? "the" : "each"} vendor's price. Remove any card you don't want, then confirm.</p><p class="note">If you don't reply, ${nm(kidAsk)} bring${kidAsk.length === 1 ? "s" : ""} what they have.</p><div class="btns"><button class="btn" id="yes">Yes, I'll pick up</button></div></div>` : "";
+  const lookHTML = looking && nMiss ? `<div class="confirmed"><b>Still looking for ${nCards(nMiss)}.</b> Other vendors can claim ${nMiss === 1 ? "it" : "them"} until noon on ${fmtDate(dayOf(it.event))}. Check back here: anything they claim shows up on this page.</div>` : "";
   const notes = !r ? "" : (it.vendorNote ? `<div class="confirmed"><b>Note from ${vn}</b><br><span class="pre">${esc(it.vendorNote)}</span></div>` : "")
     + (it.note ? `<div class="keep"><b>Your notes to ${vn}</b><p class="pre">${esc(it.note)}</p></div>` : "")
     + (open ? `<label for="note">${it.note ? "Add another note" : "Add a note"} for ${vn}</label><textarea id="note" rows="2" maxlength="300" placeholder="Like “played condition is fine”"></textarea><div class="askrow"><button class="btn ghost small" id="saveNote">Add note</button><span class="note" id="noteMsg" role="status"></span></div>` : "");
   $("#app").innerHTML = `<div class="eye">${r ? "Card request" : "Selling to a vendor"} · ${esc(it.vendor || "")}</div>${reliableHTML(it)}<h1>${esc(it.code)}</h1>
-    <p class="lead">${state}. ${open && !away ? `Pickup ${pickupText(it) || nightText(it.event)} at Kung Fu Tea Huntington.` : ""}</p>
-    ${it.status === "unfilled" ? `<div class="ask"><h2>Nothing to pick up</h2><p>${vn} doesn't have any of these cards right now, so this request is closed. You don't need to come in for it.</p><p class="note">You can ask again below, or join the Discord to hear when cards come in.</p></div>` : ""}
+    <p class="lead">${it.status === "unfilled" && coming.length ? "Waiting for pickup" : it.status === "unfilled" && looking ? "Asking other vendors" : state}. ${open && !away || coming.length ? `Pickup ${pickupText(it) || nightText(it.event)} at Kung Fu Tea Huntington.` : ""}</p>
+    ${it.status === "unfilled" && !coming.length && !(looking && nMiss) ? `<div class="ask"><h2>Nothing to pick up</h2><p>${vn} doesn't have any of these cards right now, so this request is closed. You don't need to come in for it.</p><p class="note">You can ask again below, or join the Discord to hear when cards come in.</p></div>` : ""}
     ${it.status === "rejected" ? `<div class="ask"><h2>Offer not accepted</h2><p>${vn} isn't buying these cards, so this offer is closed. If you haven't come in yet, you don't need to bring them.</p><p class="note">You can still offer them to another vendor on the <a href="sell.html">sell page</a>.</p></div>` : ""}
-    ${ask}<div style="margin-top:24px">${rows}</div>
-    <div class="total"><span>${r ? "Estimate today" : "Their offer"}</span><span>${money(tot)}</span></div>
+    ${ask}${kidAskHTML}${lookHTML}${others.length ? `<h2 style="margin-top:30px">From ${vn}</h2>` : ""}<div style="margin-top:${others.length ? 8 : 24}px">${rows}</div>
+    <div class="total"><span>${others.length ? `Pay ${vn}` : r ? "Estimate today" : "Their offer"}</span><span>${money(tot)}</span></div>
     <p class="note">${r ? `Market prices update daily until pickup; firm prices set by the vendor don't change.${it.minPrice ? ` ${vn}'s minimum is ${money(it.minPrice)} a card.` : ""} The vendor sets the final price at the table.` : "Worked out from the vendor's rules when you sent it. They confirm the amount after checking condition."} <a href="pricing.html">How prices work</a></p>
-    ${miss.length ? `<div class="askrow"><button class="btn small" id="missing">Request the ${nMiss === 1 ? "missing card" : `${nMiss} missing cards`}</button></div><p class="note">Starts a new request, with another vendor if one lists ${nMiss === 1 ? "it" : "them"}. You choose before anything is sent.</p>` : ""}
+    ${kidsHTML}${coming.length && got ? `<div class="total all"><span>Everything, ${coming.length + 1} vendors</span><span>${money(tot + oTot)}</span></div>` : ""}
+    ${miss.length && !looking ? `<div class="askrow"><button class="btn small" id="missing">Request the ${nMiss === 1 ? "missing card" : `${nMiss} missing cards`}</button></div><p class="note">Starts a new request, with another vendor if one lists ${nMiss === 1 ? "it" : "them"}. You choose before anything is sent.</p>` : ""}
     ${notes}
     ${canMove ? `<form id="mv"><label for="event">${away ? "Move to another night" : "Can't make it? Move to another night"}</label><div class="askrow"><select id="event" required style="flex:1 1 280px"></select><button class="btn ghost small">Move</button></div><p class="note" id="eventNote" role="status"></p></form>`
       : open && it.moved >= 3 ? `<p class="note">You've moved this 3 times, so it can't move again.</p>` : ""}
-    ${it.status === "open" ? `<div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap"><button class="btn ghost" id="cancel">Cancel</button>${it.hasEmail ? '<button class="btn ghost" id="forget">Delete my email now</button>' : ""}</div>${contactHTML(it.code, it.kind, { name: it.vendor || "the vendor", socials: it.socials }, it.contact)}${away || r && !got || it.event < calgaryDay() ? "" : calHTML(it)}${keepCodeHTML(it.code, it.kind)}` : discordHTML()}`;
+    ${it.status === "unfilled" && (coming.length || looking) ? `<div style="margin-top:22px"><button class="btn ghost" id="cancel">Cancel</button></div>` : ""}${it.status === "open" ? `<div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap"><button class="btn ghost" id="cancel">Cancel</button>${it.hasEmail ? '<button class="btn ghost" id="forget">Delete my email now</button>' : ""}</div>${contactHTML(it.code, it.kind, { name: it.vendor || "the vendor", socials: it.socials }, it.contact)}${away || r && !got || it.event < calgaryDay() ? "" : calHTML(it)}${keepCodeHTML(it.code, it.kind)}` : discordHTML()}`;
   const ms = $("#missing"); if (ms) ms.onclick = () => { let cart = []; try { cart = JSON.parse(localStorage.getItem(CART) || "[]"); } catch (e) {}
     miss.forEach(l => { const at = cart.find(x => x.id === l.id && x.ver === l.ver); at ? at.qty = Math.max(at.qty, l.qty) : cart.unshift(l); }); // max: tapping twice doesn't double them
     localStorage.setItem(CART, JSON.stringify(cart)); location.href = "index.html?missing=" + encodeURIComponent(it.vendorId); };
-  const cx = $("#cancel"); if (cx) cx.onclick = () => { if (!confirm("Cancel this? The vendor won't bring anything.")) return; API.cancel(it.code).then(show, e => alert(oops(e))); };
+  const cx = $("#cancel"); if (cx) cx.onclick = () => { if (!confirm(others.length ? "Cancel the whole request? None of the vendors will bring anything." : "Cancel this? The vendor won't bring anything.")) return; API.cancel(it.code).then(show, e => alert(oops(e))); };
   const mv = $("#mv"); if (mv) { fillNights({ name: it.vendor || "The vendor", away: it.awayDays || [] }, nextEvents(5).filter(e => e.iso !== it.event));
     $("#event").insertAdjacentHTML("afterbegin", '<option value="">Pick a night</option>'); $("#event").value = ""; // so one tap can't move it by accident
     mv.onsubmit = e => { e.preventDefault(); const b = $("button", mv), to = $("#event").value; b.disabled = true;
@@ -70,7 +84,7 @@ async function show() {
   const y = $("#yes"); if (y) y.onclick = () => API.confirmPickup(it.code).then(show, e => alert(oops(e)));
   const c2 = $("#cancel2"); if (c2) c2.onclick = () => $("#cancel").click();
   $$(".rm").forEach(b => b.onclick = () => { if (!confirm("Remove this card from your request?")) return; b.disabled = true;
-    Promise.all([API.dropLine(it.code, +b.dataset.n), new Promise(r => collapse(b.closest(".line"), r))]).then(() => show(), e => { alert(oops(e)); b.disabled = false; }); });
+    Promise.all([API.dropLine(b.dataset.c || it.code, +b.dataset.n), new Promise(r => collapse(b.closest(".line"), r))]).then(() => show(), e => { alert(oops(e)); b.disabled = false; }); });
   const fg = $("#forget"); if (fg) fg.onclick = () => API.forgetEmail(it.code).then(show, e => alert(oops(e)));
 }
 // Requests sent or opened on this device, newest first.
@@ -80,8 +94,8 @@ async function deviceList() {
   if (!its.length) return;
   const word = { open: "Open", done: "Completed", noshow: "Closed", cancelled: "Cancelled", unfilled: "Can't be filled", rejected: "Not accepted" };
   $("#mine").innerHTML = `<h2 style="margin-top:34px">On this device</h2><p class="note">Saved in this browser only. On another phone or computer, use your code.</p>
-    ${its.map(o => { const ls = (o.lines || []).filter(l => !l.dropped), n = ls.reduce((s, l) => s + haveOf(l), 0), q = ls.reduce((s, l) => s + l.qty, 0);
-      const tag = o.status === "open" && o.away ? '<span class="pill wait">Vendor away</span>' : o.status === "open" && o.confirm === "asked" ? '<span class="pill wait">Needs your reply</span>' : o.status === "open" && o.confirm === "yes" ? '<span class="pill ok">Confirmed</span>' : `<span class="mute">${word[o.status] || o.status}</span>`;
+    ${its.map(o => { const ls = (o.lines || []).filter(l => !l.dropped), own = ls.reduce((s, l) => s + haveOf(l), 0), q = ls.reduce((s, l) => s + l.qty, 0), kids = (o.others || []).filter(x => x.status === "open"), n = own + kids.reduce((s, x) => s + x.lines.reduce((m, l) => m + haveOf(l), 0), 0);
+      const tag = o.status === "open" && o.away ? '<span class="pill wait">Vendor away</span>' : o.status === "open" && o.confirm === "asked" || kids.some(x => x.confirm === "asked") ? '<span class="pill wait">Needs your reply</span>' : o.status === "open" && o.confirm === "yes" ? '<span class="pill ok">Confirmed</span>' : `<span class="mute">${word[o.status] || o.status}</span>`;
       return `<a class="mine" href="status.html?code=${o.code}"><b>${o.code}</b><span>${o.kind === "request" ? "Buying" : "Selling"} · ${esc(o.vendor || "")} · ${n < q ? n + " of " + q : n} card${q === 1 ? "" : "s"} · ${o.status === "open" ? "Pickup " + o.event : ""}</span>${tag}</a>`; }).join("")}`;
 }
 loadCards().then(show);

@@ -175,6 +175,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
         <p class="note keepnote">After you send, you get a code like RB-7K2M9Q. <b>Save it</b> (screenshot or bookmark): it's how you check your request and confirm pickup. Find it later under My requests.</p>
         <fieldset class="notify" id="contact"></fieldset>
         <label for="note">Note for the vendor (optional)</label><textarea id="note" rows="2" maxlength="300" placeholder="Like “played condition is fine”"></textarea>
+        <label class="check" id="shareRow" style="align-items:flex-start;margin-top:14px"><input type="checkbox" id="share" checked style="margin-top:3px"><span>If they're missing cards, let other vendors offer them<small class="note" style="display:block">Vendors see only the cards and the night. If one claims a card, they also see your nickname and code.</small></span></label>
       </form>
       <div id="foot"><button class="btn" style="width:100%;margin-top:14px" id="sendBtn" form="send">Send request</button>
         <p class="note" id="sendMsg" role="status"></p></div>
@@ -204,7 +205,7 @@ details.paste textarea{min-height:120px;margin-top:10px;font-size:14px}
 </div></section>
 </main>
 <a class="mbar" id="mbar" href="#panel" hidden><span id="mbarN"></span><span>View request →</span></a>
-<script src="config.js?v=85536583"></script><script src="app.js?v=69a47369"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=fcf67a7d"></script>
 <script>
 chrome("index.html"); decode($(".hero h1"));
 // Easter egg: untick it and every card falls (bearing.js, loaded only then).
@@ -488,7 +489,7 @@ $("#send").onsubmit = async e => {
   if (notSold().length) { $("#sendMsg").textContent = `Remove the cards ${vendorNow().name} doesn't sell, or pick another vendor.`; return; }
   const btn = $("#sendBtn"); btn.disabled = true; $("#sendMsg").textContent = "Sending…";
   let code; const contact = $("#contact input:checked").value, v = vendorNow();
-  try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, contact, note: $("#note").value.trim(),
+  try { code = await API.placeOrder("request", { vendorId: $("#vendor").value, nickname: $("#nick").value.trim(), email: $("#email").value.trim(), event: $("#event").value, contact, share: $("#share").checked, note: $("#note").value.trim(),
     lines: req.map(r => ({ ...r, est: priceOf(card(r.id), r.ver), name: label(card(r.id)) })) }); }
   catch (err) { $("#sendMsg").textContent = oops(err); btn.disabled = false; return; }
   const sent = { kind: "request", vendor: v.name, event: $("#event").value }; $("#askNote")?.remove();
