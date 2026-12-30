@@ -52,7 +52,7 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 .outbid>div{border-left:3px solid var(--line);padding:4px 0 4px 14px;margin-bottom:14px;max-width:70ch}.outbid p{margin:2px 0}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=946d4e01"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=f76e16b9"></script>
 <script>
 chrome("vendor.html");
 let d = { requests: [], sells: [], open: [], lost: [] }, me = null, admin = null, pick = "", tab = "requests", sel = new Set();
@@ -137,7 +137,7 @@ function requests() {
       <div class="askrow">${askState(r)}${r.parent ? "" : `${n ? `<button class="btn ${r.confirm ? "ghost " : ""}small" data-ask="1">Confirm ${n} of ${q} card${q === 1 ? "" : "s"}${r.confirm ? " again" : ""}</button>` : ""}<button class="btn ghost small" data-none="1" style="margin-left:auto">None in stock</button>`}</div>
       <div class="closeout"><label>Amount paid<input type="number" class="paid" step="0.01" min="0" inputmode="decimal" value="${(r._paid ?? tot).toFixed(2)}"></label>
         <button class="btn ghost small" data-round="floor" title="Estimate rounded down to the nearest dollar">Round down</button><button class="btn ghost small" data-round="ceil" title="Estimate rounded up to the nearest dollar">Round up</button></div>
-      <label class="chk"${r.parent ? " hidden" : ""}><input type="checkbox" class="miss" ${r._track === false ? "" : "checked"}> Track cards I didn't have as missed revenue</label>
+      ${r.parent ? "" : `<label class="chk"><input type="checkbox" class="miss" ${r._track === false ? "" : "checked"}> Track cards I didn't have as missed revenue</label>`}
       <div class="acts"><button class="btn small" data-a="done">Completed</button><button class="btn ghost small" data-a="noshow">No-show</button></div></div>`; }).join("");
   $("#pane").onclick = $("#pane").onchange = e => {
     const box = e.target.closest(".box"); if (!box) return; const r = d.requests.find(x => x.code === box.dataset.code);
@@ -156,7 +156,7 @@ function requests() {
     const rd = e.type === "click" && e.target.dataset.round; // rounds today's estimate, not what's typed
     if (rd) { r._paid = Math[rd](brought(r)); paid.value = r._paid.toFixed(2); }
     const a = e.type === "click" && e.target.dataset.a;
-    if (a) { const extra = a === "done" ? { paid: Math.max(0, Math.round((+paid.value || 0) * 100) / 100), trackMissed: box.querySelector(".miss").checked } : {};
+    if (a) { const extra = a === "done" ? { paid: Math.max(0, Math.round((+paid.value || 0) * 100) / 100), trackMissed: !r.parent && box.querySelector(".miss").checked } : {};
       act(API.closeOrder(r.code, a, extra), () => { Object.assign(r, extra, { status: a, closed: new Date().toISOString() }); render(); }); }
   };
 }
@@ -183,7 +183,7 @@ function openTab() {
   $("#pane").onclick = e => { const b = e.target.closest("button"), box = e.target.closest(".box"); if (!b || !box) return;
     if (b.dataset.all) $$("input", box).forEach(i => i.value = i.max); if (b.dataset.undo) $$("input", box).forEach(i => i.value = 0);
     b.disabled = true; flash("Saving…");
-    API.offer(me.id, +box.dataset.ref, counts(box)).then(r => ({ won: "The sale is yours. It's in Requests now.", held: "Offer saved. If nobody has more of these cards, the sale is yours.", back: "Offer taken back." })[r], oops)
+    API.offer(me.id, box.dataset.ref, counts(box), Object.fromEntries(d.open.find(o => String(o.ref) === box.dataset.ref).lines.map(l => [l.n, atLeast(cadOf(card(l.id), l.ver), me.minPrice)]))).then(r => ({ won: "The sale is yours. It's in Requests now.", held: "Offer saved. If nobody has more of these cards, the sale is yours.", back: "Offer taken back." })[r], oops)
       .then(async msg => { await reload(); render(); flash(msg); }).catch(e => flash(oops(e))); };
 }
 /* ---- Buy offers from players ---- */

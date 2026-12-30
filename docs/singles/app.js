@@ -293,16 +293,15 @@ const DEMO = (() => {
   const claimsOn = (d, o) => d.orders.filter(x => x.parent === o.code);
   const live = o => o.lines.some(l => !l.dropped && !l.released);
   const openMap = (d, o) => Object.fromEntries(o.lines.map(l => [l.n, openOf(l, claimsOn(d, o))]).filter(x => x[1]));
-  // Turns a won offer into the vendor's own order.
-  const award = (d, o, f) => { const v = d.vendors.find(v => v.id === f.vendorId), mine = claimsOn(d, o), open = openMap(d, o), now = new Date().toISOString();
-    let k = mine.find(x => x.vendorId === v.id && x.status === "open");
-    if (!k) d.orders.push(k = { code: `${o.code}-${mine.length + 2}`, parent: o.code, kind: "request", vendorId: v.id, vendor: v.name, nickname: o.nickname, event: o.event, contact: o.contact, minPrice: v.minPrice || null, status: "open", created: now, countedAt: now, lines: [] });
+  // Turns a won offer into the vendor's own order, with its own code: the player's code can change or cancel the first vendor's part.
+  const award = (d, o, f) => { const v = d.vendors.find(v => v.id === f.vendorId), open = openMap(d, o), now = new Date().toISOString();
+    const k = { code: newCode("RB"), parent: o.code, kind: "request", vendorId: v.id, vendor: v.name, nickname: o.nickname, event: o.event, contact: o.contact, minPrice: v.minPrice || null, status: "open", confirm: "asked", askedAt: now, created: now, countedAt: now, lines: [] };
+    d.orders.push(k);
     for (const [n, q] of Object.entries(open)) { const got = Math.min(q, f.lines[n] || 0), l = o.lines.find(l => l.n === +n); if (!got) continue;
-      const at = k.lines.find(x => x.of === l.n && !x.dropped && !x.released), firm = (d.stock || []).find(s => s.vendorId === v.id && s.id === l.id && s.ver === l.ver && s.price != null);
-      if (at) at.have = at.qty += got; else k.lines.push({ n: k.lines.length + 1, of: l.n, id: l.id, ver: l.ver, qty: got, have: got, bring: true, est: firm ? firm.price : atLeast(cadOf(card(l.id), l.ver), v.minPrice), firm: !!firm }); }
-    Object.assign(k, { confirm: "asked", askedAt: now, repliedAt: null }); };
+      const firm = (d.stock || []).find(s => s.vendorId === v.id && s.id === l.id && s.ver === l.ver && s.price != null);
+      k.lines.push({ n: k.lines.length + 1, of: l.n, id: l.id, ver: l.ver, qty: got, have: got, bring: true, est: firm ? firm.price : atLeast(cadOf(card(l.id), l.ver), v.minPrice), firm: !!firm }); } };
   // why: "all" or "more" (another vendor had all of the cards, or more of them), "gone" (the player or first vendor changed the request).
-  const lose = (o, fs, why, of) => { o.lost = [...(o.lost || []), ...fs.map(f => ({ vendorId: f.vendorId, at: new Date().toISOString(), why, of, lines: o.lines.filter(l => f.lines[l.n]).map(l => ({ id: l.id, ver: l.ver, qty: f.lines[l.n] })) }))]; };
+  const lose = (o, fs, why, of) => { o.lost = [...(o.lost || []), ...fs.map(f => ({ vendorId: f.vendorId, at: new Date().toISOString(), why, of, event: o.event, lines: o.lines.filter(l => f.lines[l.n]).map(l => ({ id: l.id, ver: l.ver, qty: f.lines[l.n] })) }))]; };
   // Settles finished offers whenever the data is read. After the best offer wins, the next best get what's left of theirs.
   const settled = () => { const d = get(); let moved = false;
     for (const o of d.orders) { if (!(o.offers || []).length) continue;
@@ -321,12 +320,12 @@ const DEMO = (() => {
       d.orders.push({ code, kind, vendorId: o.vendorId, vendor: v.name, nickname: o.nickname, email: o.email || null, event: o.event, otherDay: !!o.otherDay, time: o.otherDay ? o.time : null, contact: o.contact || null, minPrice: kind === "request" ? v.minPrice || null : null, note: o.note || null, share: !!o.share, status: "open", created: new Date().toISOString(),
         lines: o.lines.map((l, i) => ({ n: i + 1, id: l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, bring: true,
           ...(kind === "request" && (d.stock || []).some(s => s.vendorId === o.vendorId && s.id === l.id && s.ver === l.ver && s.out) ? { have: 0, bring: false } : {}) })) }); put(d); return code; },
-    async getOrder(c) { const d = settled(), o = byCode(d, String(c).replace(/-\d+$/, "")); return o ? { ...o, offers: undefined, lost: undefined, offersEnd: (o.offers || []).length ? o.offersEnd : null,
+    async getOrder(c) { const d = settled(), o = byCode(d, c); return o && !o.parent ? { ...o, offers: undefined, lost: undefined, offersEnd: (o.offers || []).length ? o.offersEnd : null,
       others: claimsOn(d, o).filter(x => x.status !== "released").map(x => { const v = d.vendors.find(v => v.id === x.vendorId); return { code: x.code, vendorId: x.vendorId, vendor: v.name, socials: v.socials, reliable: v.reliable, minPrice: x.minPrice, status: x.status, confirm: x.confirm, vendorNote: x.vendorNote, lines: x.lines }; }), socials: (get().vendors.find(v => v.id === o.vendorId) || {}).socials, reliable: (get().vendors.find(v => v.id === o.vendorId) || {}).reliable, awayDays: (get().vendors.find(v => v.id === o.vendorId) || {}).away || [], away: ((get().vendors.find(v => v.id === o.vendorId) || {}).away || []).includes(o.event), hasEmail: !!o.email, email: undefined } : null; },
     async cancel(c) { const d = get(), o = byCode(d, c); if (!o) return; o.share = false; // ends the whole request, other vendors' cards too
       [o, ...claimsOn(d, o)].filter(x => x.status === "open").forEach(x => { x.status = "cancelled"; x.closed = new Date().toISOString(); }); put(d); },
-    async move(c, iso) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { Object.assign(o, { event: iso, otherDay: false, time: null, moved: (o.moved || 0) + 1, confirm: null, askedAt: null, repliedAt: null });
-      lose(o, o.offers || [], "gone"); o.offers = [];
+    async move(c, iso) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { lose(o, o.offers || [], "gone"); o.offers = [];
+      Object.assign(o, { event: iso, otherDay: false, time: null, moved: (o.moved || 0) + 1, confirm: null, askedAt: null, repliedAt: null });
       // Claims were for the old night, so those cards open again once the first vendor recounts.
       claimsOn(d, o).filter(x => x.status === "open").forEach(x => { x.lines.forEach(l => { if (!l.dropped) Object.assign(l, { have: 0, bring: false, released: true }); }); Object.assign(x, { status: "cancelled", closed: new Date().toISOString() }); }); put(d); } },
     async forgetEmail(c) { const d = get(), o = byCode(d, c); if (o) { o.email = null; put(d); } },
@@ -344,7 +343,7 @@ const DEMO = (() => {
       return d.orders.map((o, ref) => ({ ref, event: o.event, o })).filter(({ o }) => claimsOpen(o) && o.vendorId !== vid && !(v.away || []).includes(o.event))
         .map(({ ref, event, o }) => { const f = (o.offers || []).find(f => f.vendorId === vid); return { ref, event, held: f ? o.offersEnd : null, lines: o.lines.map(l => ({ n: l.n, id: l.id, ver: l.ver, want: openOf(l, claimsOn(d, o)), mine: f && f.lines[l.n] || 0 })).filter(l => l.want) }; }).filter(x => x.lines.length).sort((a, b) => a.event.localeCompare(b.event)); },
     // Offers this vendor lost lately. Never says who won.
-    async lostOffers(vid) { return settled().orders.flatMap(o => (o.lost || []).filter(x => x.vendorId === vid && lostShown(x, o.event)).map(({ at, why, of, lines }) => ({ at, why, of, lines, event: o.event }))).sort((a, b) => b.at.localeCompare(a.at)); },
+    async lostOffers(vid) { return settled().orders.flatMap(o => (o.lost || []).filter(x => x.vendorId === vid && lostShown(x, x.event))).sort((a, b) => b.at.localeCompare(a.at)); },
     // lines: { n: how many this vendor has }. All zeros takes the offer back. Answers "won", "held" or "back".
     async offer(vid, ref, lines) { const d = settled(), o = d.orders[ref], v = d.vendors.find(v => v.id === vid), open = o ? openMap(d, o) : {};
       if (!o || !claimsOpen(o) || o.vendorId === vid || (v.away || []).includes(o.event) || !Object.keys(lines).every(n => open[n])) throw new Error("This card isn't open anymore. Another vendor may have it");
@@ -384,19 +383,20 @@ const SUPA = (() => {
     buyList: { defaultPay: { type: v.default_pay_type, value: +v.default_pay_value }, items: items.filter(i => i.vendor_id === v.id).sort((a, b) => a.position - b.position).map(i => ({ cardId: i.card_id, ver: i.ver, pay: i.pay_type ? { type: i.pay_type, value: +i.pay_value } : null })) },
     rules: rules.filter(r => r.vendor_id === v.id).sort((a, b) => a.position - b.position).map(r => ({ id: r.id, name: r.name, on: r.enabled, minQty: r.min_qty, pay: { type: r.pay_type, value: +r.pay_value },
       when: { minPrice: num(r.min_price), maxPrice: num(r.max_price), sets: r.sets, rarities: r.rarities, versions: r.versions } })) });
-  const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, time: o.pickup_time, contact: o.contact, minPrice: o.min_price == null ? null : +o.min_price, note: o.note, vendorNote: o.vendor_note, moved: o.moved, status: o.status, closed: o.closed_at, created: o.created_at,
+  const orderOut = o => ({ code: o.code, kind: o.kind, vendorId: o.vendor_id, nickname: o.nickname, event: o.event_date, otherDay: o.other_day, time: o.pickup_time, contact: o.contact, minPrice: o.min_price == null ? null : +o.min_price, note: o.note, vendorNote: o.vendor_note, moved: o.moved, status: o.status, closed: o.closed_at, created: o.created_at, parent: o.parent, share: o.share,
     confirm: o.confirm, askedAt: o.asked_at, countedAt: o.counted_at, repliedAt: o.replied_at, paid: o.paid == null ? null : +o.paid,
-    lines: (o.order_lines || []).sort((a, b) => a.n - b.n).map(l => ({ n: l.n, id: l.card_id == null ? "bulk" : l.card_id, ver: l.ver, qty: l.qty, est: l.est == null ? null : +l.est, why: l.why, bring: l.bring, have: l.have, dropped: l.dropped, firm: l.firm })) });
+    lines: (o.order_lines || []).sort((a, b) => a.n - b.n).map(l => ({ n: l.n, id: l.card_id == null ? "bulk" : l.card_id, ver: l.ver, qty: l.qty, est: l.est == null ? null : +l.est, why: l.why, bring: l.bring, have: l.have, dropped: l.dropped, released: l.released, of: l.of_n, firm: l.firm })) });
   let vid = null;
   return {
     async vendors() { const c = await client();
       const [vs, items, rules] = await Promise.all([c.from("vendors_public").select("*"), c.from("buy_list_items").select("*"), c.from("buy_rules").select("*")]).then(r => r.map(must));
       return vs.map(v => toVendor(v, items, rules)); },
     async placeOrder(kind, o) { const c = await client();
-      return must(await c.rpc("place_order", { p_kind: kind, p_vendor: o.vendorId, p_nick: o.nickname, p_email: o.email || "", p_event: o.event, p_other_day: !!o.otherDay, p_time: o.otherDay ? o.time : null, p_contact: o.contact || null, p_note: o.note || null,
+      return must(await c.rpc("place_order", { p_kind: kind, p_vendor: o.vendorId, p_nick: o.nickname, p_email: o.email || "", p_event: o.event, p_other_day: !!o.otherDay, p_time: o.otherDay ? o.time : null, p_contact: o.contact || null, p_note: o.note || null, p_share: !!o.share,
         p_lines: o.lines.map(l => ({ id: l.id === "bulk" ? null : l.id, ver: l.ver, qty: l.qty, est: l.est, why: l.why || null, name: l.name || null })) })); },
     async getOrder(code) { const c = await client(); const o = must(await c.rpc("get_order", { p_code: code })); if (!o) return null;
-      return { ...o, lines: (o.lines || []).map(l => ({ ...l, id: l.id == null ? "bulk" : l.id, est: l.est == null ? null : +l.est })) }; },
+      const lines = ls => (ls || []).map(l => ({ ...l, id: l.id == null ? "bulk" : l.id, est: l.est == null ? null : +l.est }));
+      return { ...o, lines: lines(o.lines), others: (o.others || []).map(x => ({ ...x, lines: lines(x.lines) })) }; },
     async cancel(code) { must(await (await client()).rpc("cancel_order", { p_code: code })); },
     async move(code, iso) { must(await (await client()).rpc("move_order", { p_code: code, p_event: iso })); },
     async forgetEmail(code) { must(await (await client()).rpc("forget_email", { p_code: code })); },
@@ -419,7 +419,15 @@ const SUPA = (() => {
       must(await c.rpc("save_buy_list", { p_vendor: v.id, p_items: v.buyList.items.map((i, n) => ({ card_id: i.cardId, ver: i.ver, pay_type: i.pay ? i.pay.type : null, pay_value: i.pay ? i.pay.value : null, position: n })) }));
       must(await c.rpc("save_rules", { p_vendor: v.id, p_rules: v.rules.map((r, n) => ({ id: r.id, position: n, name: r.name || "Rule", enabled: r.on !== false, min_price: r.when.minPrice ?? null, max_price: r.when.maxPrice ?? null,
         sets: r.when.sets || [], rarities: r.when.rarities || [], versions: r.when.versions || [], min_qty: r.minQty || 1, pay_type: r.pay.type, pay_value: r.pay.value || 0 })) })); },
-    async myOrders(id) { const c = await client(); return must(await c.from("orders").select("*, order_lines(*)").eq("vendor_id", id).order("created_at", { ascending: false }).limit(500)).map(orderOut); },
+    async myOrders(id) { const c = await client();
+      const [rows, taken] = (await Promise.all([c.from("orders").select("*, order_lines(*)").eq("vendor_id", id).order("created_at", { ascending: false }).limit(500), c.rpc("claimed_lines", { p_vendor: id })])).map(must);
+      const by = Object.fromEntries(taken.map(t => [t.code + t.n, t.claimed]));
+      return rows.map(orderOut).map(o => ({ ...o, lines: o.lines.map(l => ({ ...l, claimed: by[o.code + l.n] || 0 })) })); },
+    // Open cards: the rules are in singles/open.sql.
+    async openCards(id) { return must(await (await client()).rpc("open_cards", { p_vendor: id })); },
+    async lostOffers(id) { return must(await (await client()).rpc("lost_cards", { p_vendor: id })); },
+    async offer(id, ref, lines, ests) { return must(await (await client()).rpc("offer_cards", { p_vendor: id, p_ref: ref, p_lines: lines, p_ests: ests })); },
+    async release(code, n) { must(await (await client()).rpc("release_card", { p_code: code, p_n: n })); },
     async closeOrder(code, status, extra = {}) { must(await (await client()).from("orders").update({ status, closed_at: new Date().toISOString(), ...("paid" in extra ? { paid: extra.paid, track_missed: extra.trackMissed } : {}) }).eq("code", code)); },
     async markLine(code, n, bring) { must(await (await client()).from("order_lines").update({ bring }).eq("code", code).eq("n", n)); },
     async setHave(code, n, have) { must(await (await client()).from("order_lines").update({ have, bring: have > 0 }).eq("code", code).eq("n", n)); },
