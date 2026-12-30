@@ -49,6 +49,7 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 @media (max-width:700px){.openreq summary{grid-template-columns:1fr auto}.openreq summary b,.openreq summary .pill{grid-column:1/-1}}
 .everyone{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:20px 28px;margin:14px 0 18px}.everyone h4{margin:0 0 8px}.box .vs-facts dd{overflow-wrap:anywhere;min-width:0}
 @media (max-width:700px){.rule{grid-template-columns:1fr}}
+.help{margin-top:44px;max-width:760px}.help ol{margin:8px 0 0;padding-left:22px}.help li{margin:6px 0}.help p b,.help li b{font-family:inherit;letter-spacing:0;text-transform:none;color:inherit}
 .outbid>div{border-left:3px solid var(--line);padding:4px 0 4px 14px;margin-bottom:14px;max-width:70ch}.outbid p{margin:2px 0}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
@@ -99,11 +100,34 @@ async function start() {
   } catch (e) { $("#app").innerHTML = `<p class="warn">${esc(oops(e))}</p>`; }
 }
 const TABS = [["requests", "Requests"], ["open", "Open cards"], ["sells", "Buy offers"], ["nights", "Game nights"], ["showcase", "Showcase"], ["outs", "Out of stock"], ["buylist", "Buy list"], ["rules", "Buy rules"], ["terms", "Terms & settings"], ["history", "History"]];
+// The reminder at the bottom of each tab: what it's for, then what to do. It names the buttons, so change it when they change.
+const HELP = {
+  requests: ["Players asked you for these cards. You say what you have, bring it to game night and get paid at the table.",
+    ["Set <b>Have</b> for each card, then tap <b>Confirm</b>. If you have none of them, tap <b>None in stock</b>.", "Try to confirm at least a day before pickup, so the player knows what's coming.", "Pack from the <b>Pull list</b> at the top. It adds up every open request.", "Once they've paid, check <b>Amount paid</b> and tap <b>Completed</b>. If they didn't come, tap <b>No-show</b>."]],
+  open: ["Cards another vendor couldn't fill. Offer what you have to win the sale.",
+    ["Set how many you have and tap <b>Offer</b>, or tap <b>I have all</b> if you have every card.", "If you have them all, the sale is yours right away. If you have some, it can take up to 12 hours, then the vendor with the most cards wins.", "Cards you win move to <b>Requests</b>. If you can't bring one, tap <b>Can't bring</b> there as soon as you know.", "Check <b>Outbid</b> for offers that closed. You don't need to bring those."]],
+  sells: ["Players who want to sell you their cards. You only get these while <b>I'm buying cards right now</b> is ticked in Terms & settings.",
+    ["Look over the cards and your offer. If you don't want them, tap <b>Reject</b>.", "On the night, check the condition, agree on the amount and pay the player.", "Tap <b>Bought</b>, or <b>Didn't come</b> if they didn't show up."]],
+  nights: ["The game nights players can pick for pickup with you.",
+    ["Untick any night you can't make, as early as you can.", "If it says <b>booked</b>, message those players. The site doesn't message them for you.", "Tick it again if your plans change."]],
+  showcase: ["The cards players see under your name on Find cards. Good for your best cards.",
+    ["Paste a list and tap <b>Import</b>, or add one card at a time.", "Type a <b>Firm price</b> to lock it, or leave it blank to follow the market.", "Tap ✕ when a card is sold. It doesn't come off by itself."]],
+  outs: ["Tells players which cards you've run out of before they send a request.",
+    ["Tick a card when you have none left. If it's not listed, search for it.", "Untick it when you restock.", "Use <b>Requested</b> to see what to restock first. Players can still ask for cards you're out of."]],
+  buylist: ["The cards you want to buy and what you pay for each. Players see it on the Sell cards page.",
+    ["Set your <b>List default</b> price first.", "Search to add a card, or use <b>Add many at once</b>.", "Change <b>You pay</b> on any card that needs its own price.", "Tap ✕ on cards you don't want anymore."]],
+  rules: ["Sets what you pay for cards that aren't on your buy list.",
+    ["Tap <b>Add rule</b>, then choose which cards it covers and what you pay.", "Put your most specific rule at the top with ↑. The first one that fits is used.", "Look at <b>Try your rules</b> to see what you'd pay for real cards."]],
+  terms: ["Your prices, terms, socials and alerts. Changes save on their own.",
+    ["Tick <b>I'm buying cards right now</b> only while you want to buy.", "Set your minimum price, how you pay and the condition you accept.", "Add your socials so players can message you.", "Keep <b>Discord message</b> ticked so you don't miss a request."]],
+  history: ["Everything that's finished. Nothing to do here.",
+    ["Sold shows the <b>Amount paid</b> you entered, or the estimate if you didn't change it.", "Bought shows what you offered when the player sent it."]],
+};
 function render() {
   const openR = d.requests.filter(r => r.vendorId === me.id && r.status === "open").length, openS = d.sells.filter(r => r.vendorId === me.id && r.status === "open").length;
   $("#app").innerHTML = `<div class="head"><div><div class="eye">Vendor · ${esc(me.name)}</div><h1 style="margin-bottom:0">Your table</h1>${reliableHTML(me)}</div>
     <div><span class="saved" id="saved" role="status"></span> <button class="btn ghost small" id="out">Sign out</button></div></div>
-    <div class="tabs" role="tablist">${(admin ? [["everyone", "All vendors"]] : []).concat(TABS).map(([k, t]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${k === tab}">${t}${k === "requests" && openR ? ` (${openR})` : ""}${k === "open" && openC() ? ` (${openC()})` : ""}${k === "sells" && openS ? ` (${openS})` : ""}</button>`).join("")}</div><div id="pane" style="padding-bottom:80px"></div>`;
+    <div class="tabs" role="tablist">${(admin ? [["everyone", "All vendors"]] : []).concat(TABS).map(([k, t]) => `<button class="tab" role="tab" data-t="${k}" aria-selected="${k === tab}">${t}${k === "requests" && openR ? ` (${openR})` : ""}${k === "open" && openC() ? ` (${openC()})` : ""}${k === "sells" && openS ? ` (${openS})` : ""}</button>`).join("")}</div><div id="pane"></div>${HELP[tab] ? `<section class="keep help"><b>How this tab works</b><p>${HELP[tab][0]}</p><ol>${HELP[tab][1].map(x => `<li>${x}</li>`).join("")}</ol></section>` : ""}<div style="height:80px"></div>`;
   $("#out").onclick = () => API.signOut().then(() => { admin = null; pick = ""; tab = "requests"; signIn(); });
   $(".tabs").onclick = e => { const b = e.target.closest(".tab"); if (b) { tab = b.dataset.t; sel.clear(); render(); } };
   ({ requests, open: openTab, sells, nights, showcase, outs, buylist, rules, terms, history, everyone })[tab]();
@@ -419,9 +443,9 @@ function history() {
     .concat(d.sells.filter(r => r.vendorId === me.id && r.status !== "open").map(r => ({ ...r, kind: "Bought", val: r.lines.reduce((n, l) => n + (l.est || 0) * l.qty, 0) })))
     .sort((a, b) => (b.closed || "").localeCompare(a.closed || ""));
   const sum = k => done.filter(r => r.kind === k && r.status === "done").reduce((n, r) => n + r.val, 0);
-  $("#pane").innerHTML = `<p class="lead" style="font-size:17px">Estimated values when each one was sent. Your final prices at the table aren't recorded here.</p>
+  $("#pane").innerHTML = `<p class="lead" style="font-size:17px">Requests and buy offers that are finished.</p>
     <p style="margin:14px 0">Sold ${money(sum("Sold"))} · Bought ${money(sum("Bought"))}</p>
-    <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Est. value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player", unfilled: "None in stock", rejected: "Rejected", released: "Won, then put back" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
+    <table><thead><tr><th>Closed</th><th>Type</th><th>Player</th><th>Code</th><th>Result</th><th class="num">Value</th></tr></thead><tbody>${done.map(r => `<tr><td>${r.closed ? new Date(r.closed).toLocaleDateString("en-CA") : ""}</td><td>${r.kind}</td><td>${esc(r.nickname)}</td><td>${r.code}</td><td>${{ done: "Completed", noshow: "No-show", cancelled: "Cancelled by player", unfilled: "None in stock", rejected: "Rejected", released: "Won, then put back" }[r.status]}</td><td class="num">${money(r.val)}</td></tr>`).join("") || '<tr><td colspan="6" class="empty">Nothing yet.</td></tr>'}</tbody></table>`;
 }
 /* ---- All vendors: read only, for the site owner ---- */
 function everyone() {
