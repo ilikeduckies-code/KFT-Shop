@@ -70,7 +70,7 @@ begin
     insert into lost_offers (vendor_id, event_date, why, of_n, lines) values (f.vendor_id, o.event_date, p_why, p_of, cards);
     begin
       perform ping_vendor(f.vendor_id, format(E'**Your offer for %s is closed**\n%s No need to bring:%s\n\nhttps://shop.kungfuteacalgary.ca/singles/vendor.html', to_char(o.event_date, 'Dy Mon FMDD'),
-        case p_why when 'all' then 'Another vendor had all of the cards.' when 'more' then 'Another vendor had more of the cards, or offered first.' else 'The player doesn''t need these anymore.' end, card_list(cards)));
+        case p_why when 'all' then 'Another vendor had all of the cards.' when 'more' then 'Another vendor had more of the cards, or offered first.' else 'The request changed, so these cards aren''t open anymore.' end, card_list(cards)));
     exception when others then raise warning 'lose_offers: %', sqlerrm; end;
   end loop;
 end $$;
