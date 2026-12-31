@@ -290,6 +290,9 @@ const DEMO = (() => {
   const get = () => { try { return JSON.parse(localStorage.getItem(KEY)) || SEED(); } catch (e) { return SEED(); } };
   const put = d => localStorage.setItem(KEY, JSON.stringify(d));
   const byCode = (d, c) => d.orders.find(o => o.code === String(c).toUpperCase().trim());
+  // Same as ask_player: short cards go on the vendor's Out of stock list, once per count.
+  const listOut = (d, o) => o.parent || o.lines.filter(l => l.id !== "bulk" && !l.dropped && haveOf(l) < l.qty && (!o.confirm || !l.listed)).forEach(l => { l.listed = true;
+    const s = (d.stock = d.stock || []).find(s => s.vendorId === o.vendorId && s.id === l.id && s.ver === l.ver); s ? s.out = true : d.stock.push({ vendorId: o.vendorId, id: l.id, ver: l.ver, added: false, price: null, out: true }); });
   const claimsOn = (d, o) => d.orders.filter(x => x.parent === o.code);
   const live = o => o.lines.some(l => !l.dropped && !l.released);
   const openMap = (d, o) => Object.fromEntries(o.lines.map(l => [l.n, openOf(l, claimsOn(d, o))]).filter(x => x[1]));
@@ -356,12 +359,12 @@ const DEMO = (() => {
     async closeOrder(c, status, extra = {}) { const d = get(), o = byCode(d, c); Object.assign(o, extra, { status, closed: new Date().toISOString() }); put(d); },
     async markLine(c, n, bring) { const d = get(), o = byCode(d, c); o.lines.find(l => l.n === n).bring = bring; put(d); },
     async setHave(c, n, have) { const d = get(), l = byCode(d, c).lines.find(l => l.n === n); l.have = have; l.bring = have > 0; put(d); },
-    async askPlayer(c) { const d = get(), o = byCode(d, c); Object.assign(o, { confirm: "asked", askedAt: new Date().toISOString(), countedAt: o.countedAt || new Date().toISOString(), repliedAt: null }); put(d); },
+    async askPlayer(c) { const d = get(), o = byCode(d, c); listOut(d, o); Object.assign(o, { confirm: "asked", askedAt: new Date().toISOString(), countedAt: o.countedAt || new Date().toISOString(), repliedAt: null }); put(d); },
     async confirmPickup(c) { const d = get(), o = byCode(d, c); if (o) [o, ...claimsOn(d, o)].filter(x => x.status === "open" && x.confirm).forEach(x => Object.assign(x, { confirm: "yes", repliedAt: new Date().toISOString() })); put(d); },
     async addNote(c, note) { const d = get(), o = byCode(d, c); if (o && o.status === "open") o.note = [o.note, `${new Date().toLocaleDateString("en-CA", { month: "short", day: "numeric" })}: ${note.trim()}`].filter(Boolean).join("\n"); put(d); },
     async setVendorNote(c, note) { const d = get(); byCode(d, c).vendorNote = note.trim() || null; put(d); },
     async dropLine(c, n) { const d = get(), o = byCode(d, c); if (o && o.status === "open") { o.lines.find(l => l.n === n).dropped = true; if (o.parent && !live(o)) Object.assign(o, { status: "cancelled", closed: new Date().toISOString() }); } put(d); },
-    async noStock(c) { const d = get(), o = byCode(d, c); o.lines.forEach(l => { l.have = 0; l.bring = false; }); Object.assign(o, { status: "unfilled", confirm: "asked", countedAt: o.countedAt || new Date().toISOString(), closed: new Date().toISOString() }); put(d); },
+    async noStock(c) { const d = get(), o = byCode(d, c); o.lines.forEach(l => { l.have = 0; l.bring = false; }); listOut(d, o); Object.assign(o, { status: "unfilled", confirm: "asked", countedAt: o.countedAt || new Date().toISOString(), closed: new Date().toISOString() }); put(d); },
     async stock(vid) { return (get().stock || []).filter(r => r.vendorId === vid); },
     async saveStock(rs) { const d = get(); for (const r of [].concat(rs)) { d.stock = (d.stock || []).filter(x => !(x.vendorId === r.vendorId && x.id === r.id && x.ver === r.ver)); d.stock.push(r); } put(d); },
     async delStock(r) { const d = get(); d.stock = (d.stock || []).filter(x => !(x.vendorId === r.vendorId && x.id === r.id && x.ver === r.ver)); put(d); },

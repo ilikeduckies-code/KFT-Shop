@@ -12,6 +12,7 @@ alter table orders add column if not exists parent uuid references orders (open_
 create index if not exists orders_parent on orders (parent) where parent is not null;
 alter table order_lines add column if not exists of_n int;                                    -- the line of the parent this fills
 alter table order_lines add column if not exists released boolean not null default false;     -- the vendor put it back
+alter table order_lines add column if not exists listed boolean not null default false;       -- a short count already put this card on the vendor's Out of stock list
 alter table orders drop constraint if exists orders_status_check;
 alter table orders add constraint orders_status_check check (status in ('open', 'done', 'noshow', 'cancelled', 'unfilled', 'rejected', 'released'));
 
@@ -183,6 +184,11 @@ begin
       status = case when n = 0 then 'unfilled' else status end, closed_at = case when n = 0 then now() else closed_at end
     where code = upper(trim(p_code)) and status = 'open' and kind = 'request' and my_vendor(vendor_id);
   if not found then raise exception 'not your open request'; end if;
+  -- Cards the vendor is short on go on their Out of stock list until they untick them. "Confirm again" adds only new shortages, so a card they unticked stays off.
+  with short as (update order_lines l set listed = true from orders o where l.code = upper(trim(p_code)) and o.code = l.code and o.parent is null
+      and l.card_id is not null and not l.dropped and line_have(l) < l.qty and (was is null or not l.listed) returning o.vendor_id, l.card_id, l.ver)
+    insert into vendor_stock (vendor_id, card_id, ver, added, out) select distinct vendor_id, card_id, ver, false, true from short
+    on conflict (vendor_id, card_id, ver) do update set out = true;
   if was is null then perform ping_open(upper(trim(p_code))); end if; -- once per count, not on every "Confirm again"
 end $$;
 
@@ -256,7 +262,7 @@ begin
   for r in select * from order_lines where code = p_code order by n loop
     line := E'\n• ' || r.qty || 'x ' || coalesce(nullif(r.name, ''), case when r.card_id is null then 'Bulk cards' else 'Card #' || r.card_id end)
       || case r.ver when 'F' then ' (Foil)' else '' end || coalesce(' · ' || to_char(r.est * r.qty, 'FM$999,990.00'), '')
-      || case when r.have = 0 then ' · you marked this out' else '' end
+      || case when r.have = 0 then ' · on your Out of stock list' else '' end
       -- the rule that priced it; sent by the player's browser, so plain text only: no Discord formatting or pings
       || case when o.kind = 'sell' then coalesce(' · ' || nullif(left(regexp_replace(r.why, '[\r\n`*_~|<>@#]', '', 'g'), 80), ''), '') else '' end;
     exit when length(head) + length(body) + length(line) > room;
@@ -315,7 +321,7 @@ begin
     if p_kind = 'request' then select s.price, s.out into fp, gone from vendor_stock s where s.vendor_id = p_vendor and s.card_id = (l->>'id')::int and s.ver = coalesce(l->>'ver', 'N'); end if;
     insert into order_lines (code, n, card_id, ver, qty, est, why, name, firm, have, bring) values (c, i, (l->>'id')::int, coalesce(l->>'ver', 'N'), (l->>'qty')::int,
       coalesce(fp, case when l->>'est' is not null then greatest((l->>'est')::numeric, mp) end), left(l->>'why', 200), -- greatest() skips a null minimum
-      left(regexp_replace(l->>'name', '[\r\n`*_~|<>@#]', '', 'g'), 80), fp is not null, case when gone then 0 end, gone is not true); -- a card the vendor marked out starts at 0. Name: plain text only: no Discord formatting or pings
+      left(regexp_replace(l->>'name', '[\r\n`*_~|<>@#]', '', 'g'), 80), fp is not null, case when gone then 0 end, gone is not true); -- a card on the vendor's Out of stock list starts at 0. Name: plain text only: no Discord formatting or pings
   end loop;
   if nullif(trim(p_email), '') is not null then insert into order_contacts values (c, lower(trim(p_email))); end if;
   return c;

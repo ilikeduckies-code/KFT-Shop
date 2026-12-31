@@ -56,7 +56,7 @@ html.dk .vspec>.vs-h{background:#2F5A36;color:#F5F2EA}
 .outbid>div{border-left:3px solid var(--line);padding:4px 0 4px 14px;margin-bottom:14px;max-width:70ch}.outbid p{margin:2px 0}
 </style><script>try{if(localStorage.theme==="dark")document.documentElement.classList.add("dk")}catch(e){}</script></head><body>
 <main class="wrap" id="app"></main>
-<script src="config.js?v=85536583"></script><script src="app.js?v=33e7d353"></script>
+<script src="config.js?v=85536583"></script><script src="app.js?v=ce05760a"></script>
 <script>
 chrome("vendor.html");
 let d = { requests: [], sells: [], open: [], lost: [] }, me = null, admin = null, adminAt = null, pick = "", tab = "requests", sel = new Set();
@@ -116,7 +116,7 @@ const HELP = {
   showcase: ["The cards players see under your name on Find cards. Good for your best cards.",
     ["Paste a list and tap <b>Import</b>, or add one card at a time.", "Type a <b>Firm price</b> to lock it, or leave it blank to follow the market.", "Tap ✕ when a card is sold. It doesn't come off by itself."]],
   outs: ["Tells players which cards you've run out of before they send a request.",
-    ["Tick a card when you have none left. If it's not listed, search for it.", "Untick it when you restock.", "Use <b>Requested</b> to see what to restock first. Players can still ask for cards you're out of."]],
+    ["Cards you're short on when you confirm a request are ticked for you. You can also tick a card yourself, or search for it.", "Untick it when you restock. It doesn't come off by itself.", "Use <b>Requested</b> to see what to restock first. Players can still ask for cards you're out of."]],
   buylist: ["The cards you want to buy and what you pay for each. Players see it on the Sell cards page.",
     ["Set your <b>List default</b> price first.", "Search to add a card, or use <b>Add many at once</b>.", "Change <b>You pay</b> on any card that needs its own price.", "Tap ✕ on cards you don't want anymore."]],
   rules: ["Sets what you pay for cards that aren't on your buy list.",
@@ -160,7 +160,7 @@ function requests() {
       ${r.contact === "none" ? '<p class="mute">Chose no messages. Not a priority.</p>' : r.contact ? `<p class="mute">Wants to talk on ${contactName(r.contact)}. They'll message you with their code.</p>` : ""}${r.note ? `<p class="pnote"><b>Player's notes:</b> ${esc(r.note)}</p>` : ""}
       <table><tbody>${r.lines.map((l, i) => { const c = cardOr(l.id); return `<tr><td style="width:92px">${r.parent && !l.dropped ? l.released ? '<span class="mute">Put back</span>' : `<button class="btn ghost small" data-back="${l.n}" aria-label="Can't bring ${esc(label(c))}">Can't bring</button>` : l.dropped ? '<span class="mute">Removed by player</span>' : `<label class="have">Have<input type="number" data-i="${i}" min="0" max="${l.qty - (l.claimed || 0)}" value="${haveOf(l)}" aria-label="How many you have of ${esc(label(c))}"></label>`}</td><td>${thumb(c)}</td><td class="${l.dropped || l.released ? "no" : ""}">${esc(label(c))}<br><span class="mute">${VER[l.ver]} · ${c.s} ${c.no}</span></td><td class="num">${r.parent ? `${haveOf(l)} ×` : `of ${l.qty}`}${l.claimed ? `<br><span class="mute">${l.claimed} from another vendor</span>` : ""}</td><td class="num">${lineNow(l, r.minPrice) == null ? "—" : money(lineNow(l, r.minPrice))}${l.firm ? '<br><span class="mute">firm</span>' : ""}</td></tr>`; }).join("")}</tbody></table>
       <label for="vn-${r.code}">Your note (the player sees this)</label><textarea class="vnote" id="vn-${r.code}" rows="2" maxlength="300" placeholder="Like “the foil is lightly played”">${esc(r.vendorNote || "")}</textarea>
-      <p class="note">${r.parent ? "You offered these and got the sale, so please bring them. If you can't, put them back as soon as you know, so another vendor can." : `Set how many you have of each card. Then confirm your count: the player sees it on their request page and confirms pickup, removes cards or cancels${notifyText(me) ? ", and you get " + notifyText(me) : ""}.${r.share ? " Cards you don't have go to the other vendors." : ""}`}</p>
+      <p class="note">${r.parent ? "You offered these and got the sale, so please bring them. If you can't, put them back as soon as you know, so another vendor can." : `Set how many you have of each card. Then confirm your count: the player sees it on their request page and confirms pickup, removes cards or cancels${notifyText(me) ? ", and you get " + notifyText(me) : ""}.${r.share ? " Cards you don't have go to the other vendors." : ""} Any card you're short on goes on your Out of stock list until you untick it there.`}</p>
       <div class="askrow">${askState(r)}${r.parent ? "" : `${n ? `<button class="btn ${r.confirm ? "ghost " : ""}small" data-ask="1">Confirm ${n} of ${q} card${q === 1 ? "" : "s"}${r.confirm ? " again" : ""}</button>` : ""}<button class="btn ghost small" data-none="1" style="margin-left:auto">None in stock</button>`}</div>
       <div class="closeout"><label>Amount paid<input type="number" class="paid" step="0.01" min="0" inputmode="decimal" value="${(r._paid ?? tot).toFixed(2)}"></label>
         <button class="btn ghost small" data-round="floor" title="Estimate rounded down to the nearest dollar">Round down</button><button class="btn ghost small" data-round="ceil" title="Estimate rounded up to the nearest dollar">Round up</button></div>
@@ -349,7 +349,7 @@ function drawShowcase() {
 }
 /* ---- Out of stock: players are told, and can still ask ---- */
 async function outs() {
-  $("#pane").innerHTML = `<h2>Cards you're out of</h2><p class="note" style="max-width:60ch">Tick a card when you have no copies left. Players see that you're out before they send, but they can still request it, so you can see what to restock. Those cards start at 0 in the request, so raise the number if you restock. Your most requested cards are listed first.</p>
+  $("#pane").innerHTML = `<h2>Cards you're out of</h2><p class="note" style="max-width:60ch">When you confirm a request and don't have enough of a card, it's ticked here for you. <b>Untick it once you restock.</b> You can also tick cards yourself. Players see that you're out before they send, but they can still request it, so you can see what to restock. Those cards start at 0 in the request, so raise the number if you restock. Cards you're out of are listed first, then your most requested ones.</p>
     <div style="max-width:440px"><label for="add">Mark any other card</label><div class="drop"><input id="add" placeholder="Search a card you don't have" autocomplete="off" role="combobox" aria-expanded="false"><ul id="addList" role="listbox" hidden></ul></div></div>
     <table id="ot" style="margin-top:18px;max-width:760px"><thead><tr><th>Out</th><th></th><th>Card</th><th class="num">Requested</th></tr></thead><tbody><tr><td colspan="4" class="empty">Loading…</td></tr></tbody></table>`;
   try { stock = await API.stock(me.id); } catch (e) { $("#ot tbody").innerHTML = `<tr><td colspan="4" class="warn">${esc(oops(e))}</td></tr>`; return; }
@@ -359,7 +359,7 @@ async function outs() {
   const mark = (id, vers, out) => { const rs = vers.map(ver => ({ vendorId: me.id, id, ver, added: false, price: null, ...find(id, ver), out })), gone = rs.filter(r => !r.out && !r.added && r.price == null), keep = rs.filter(r => !gone.includes(r));
     act(Promise.all([keep.length && API.saveStock(keep), ...gone.map(r => API.delStock(r))]), () => { stock = stock.filter(x => !(x.id === id && vers.includes(x.ver))).concat(keep); if (tab === "outs") draw(id + vers[0]); }); };
   const draw = focus => { const n = {}; d.requests.forEach(r => r.lines.forEach(l => { if (!l.dropped && card(l.id)) n[l.id + l.ver] = (n[l.id + l.ver] || 0) + l.qty; }));
-    const rows = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k]) => k); stock.forEach(x => { if (x.out && card(x.id) && !rows.includes(x.id + x.ver)) rows.push(x.id + x.ver); });
+    const outs = stock.filter(x => x.out && card(x.id)).map(x => x.id + x.ver).sort((a, b) => (n[b] || 0) - (n[a] || 0)), rows = outs.concat(Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k]) => k).filter(k => !outs.includes(k)));
     $("#ot tbody").innerHTML = rows.map(k => { const id = +k.slice(0, -1), ver = k.slice(-1), c = card(id);
       return `<tr><td><input type="checkbox" id="o${k}" value="${k}" ${find(id, ver)?.out ? "checked" : ""} style="width:20px;height:20px"></td><td>${thumb(c)}</td><td><label for="o${k}" style="all:unset;cursor:pointer">${esc(label(c))}<br><span class="mute">${VER[ver]} · ${esc(setLine(c))}</span></label></td><td class="num">${n[k] || 0}</td></tr>`; }).join("") || '<tr><td colspan="4" class="empty">Nothing here yet. Search above to mark a card.</td></tr>';
     if (focus) $(`#ot [value="${focus}"]`)?.focus(); };
